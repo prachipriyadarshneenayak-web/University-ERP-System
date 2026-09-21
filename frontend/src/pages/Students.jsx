@@ -1,0 +1,553 @@
+import { useEffect, useState } from "react";
+import { useToast } from "../context/ToastContext";
+import AddStudentModal from "../components/AddStudentModal";
+import StudentDetailsModal from "../components/StudentDetailsModal";
+import LoadingSpinner from "../components/LoadingSpinner";
+import EmptyState from "../components/EmptyState";
+import ConfirmDialog from "../components/ConfirmDialog";
+import studentMockData from "../services/studentMockData";
+
+function Students() {
+  const { showToast } = useToast();
+
+  const [showModal, setShowModal] = useState(false);
+  const [search, setSearch] = useState("");
+  const [department, setDepartment] = useState("All Departments");
+  const [semester, setSemester] = useState("All Semesters");
+  const [selectedStudent, setSelectedStudent] = useState(null);
+  const [editStudent, setEditStudent] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [deleteStudent, setDeleteStudent] = useState(null);
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const studentsPerPage = 5;
+
+  const [studentsList, setStudentsList] = useState(studentMockData);
+
+  // Simulated loading state.
+  // Later this will be replaced by the backend API call.
+  useEffect(() => {
+    setLoading(true);
+    setError(false);
+
+    const timer = setTimeout(() => {
+      setLoading(false);
+    }, 700);
+
+    return () => clearTimeout(timer);
+  }, []);
+
+  const filteredStudents = studentsList.filter((student) => {
+    const searchText = search.toLowerCase().trim();
+
+    const matchesSearch =
+      student.name.toLowerCase().includes(searchText) ||
+      student.id.toLowerCase().includes(searchText) ||
+      student.email.toLowerCase().includes(searchText);
+
+    const matchesDepartment =
+      department === "All Departments" ||
+      student.department === department;
+
+    const matchesSemester =
+      semester === "All Semesters" ||
+      student.semester === semester;
+
+    return (
+      matchesSearch &&
+      matchesDepartment &&
+      matchesSemester
+    );
+  });
+
+  const totalPages = Math.ceil(
+    filteredStudents.length / studentsPerPage
+  );
+
+  const startIndex =
+    (currentPage - 1) * studentsPerPage;
+
+  const currentStudents = filteredStudents.slice(
+    startIndex,
+    startIndex + studentsPerPage
+  );
+
+  const handleAddStudent = (newStudent) => {
+    setStudentsList((prev) => [...prev, newStudent]);
+    setCurrentPage(1);
+    setShowModal(false);
+
+    showToast("Student added successfully!", "success");
+  };
+
+  const handleUpdateStudent = (updatedStudent) => {
+    setStudentsList((prev) =>
+      prev.map((student) =>
+        student.id === updatedStudent.id
+          ? updatedStudent
+          : student
+      )
+    );
+
+    setEditStudent(null);
+
+    showToast("Student updated successfully!", "success");
+  };
+
+  const handleDelete = (student) => {
+    setDeleteStudent(student);
+  };
+
+  const handleDeleteConfirmed = () => {
+    if (!deleteStudent) return;
+
+    setStudentsList((prev) =>
+      prev.filter(
+        (item) => item.id !== deleteStudent.id
+      )
+    );
+
+    showToast("Student deleted successfully!", "success");
+
+    if (
+      currentStudents.length === 1 &&
+      currentPage > 1
+    ) {
+      setCurrentPage(currentPage - 1);
+    }
+
+    setDeleteStudent(null);
+  };
+
+  const handleExportStudents = () => {
+    if (filteredStudents.length === 0) {
+      showToast("No student records available to export.", "warning");
+      return;
+    }
+
+    const headers = [
+      "Enrollment No.",
+      "Name",
+      "Email",
+      "Phone",
+      "Department",
+      "Program",
+      "Semester",
+      "Section",
+      "Status",
+    ];
+
+    const rows = filteredStudents.map((student) => [
+      student.id,
+      student.name,
+      student.email,
+      student.phone || "",
+      student.department,
+      student.program || "",
+      student.semester,
+      student.section || "",
+      student.status,
+    ]);
+
+    const escapeCSVValue = (value) => {
+      const text = String(value ?? "");
+
+      if (
+        text.includes(",") ||
+        text.includes('"') ||
+        text.includes("\n")
+      ) {
+        return `"${text.replace(/"/g, '""')}"`;
+      }
+
+      return text;
+    };
+
+    const csvContent = [
+      headers.map(escapeCSVValue).join(","),
+      ...rows.map((row) =>
+        row.map(escapeCSVValue).join(",")
+      ),
+    ].join("\n");
+
+    const blob = new Blob([csvContent], {
+      type: "text/csv;charset=utf-8;",
+    });
+
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `students-${new Date()
+      .toISOString()
+      .slice(0, 10)}.csv`;
+
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    URL.revokeObjectURL(url);
+
+    showToast(
+      `${filteredStudents.length} student record(s) exported successfully!`,
+      "success"
+    );
+  };
+
+  const handleSearchChange = (e) => {
+    setSearch(e.target.value);
+    setCurrentPage(1);
+  };
+
+  const handleDepartmentChange = (e) => {
+    setDepartment(e.target.value);
+    setCurrentPage(1);
+  };
+
+  const handleSemesterChange = (e) => {
+    setSemester(e.target.value);
+    setCurrentPage(1);
+  };
+
+  return (
+    <div className="students-page">
+      <div className="page-header">
+        <div>
+          <h1>Students</h1>
+          <p>Manage university student records</p>
+        </div>
+
+        <div className="page-header-actions">
+          <button
+            className="secondary-button"
+            onClick={handleExportStudents}
+            disabled={loading || filteredStudents.length === 0}
+          >
+            ↓ Export CSV
+          </button>
+
+          <button
+            className="primary-button"
+            onClick={() => setShowModal(true)}
+            disabled={loading}
+          >
+            + Add Student
+          </button>
+        </div>
+      </div>
+
+      <div className="student-toolbar">
+        <input
+          type="text"
+          placeholder="Search by name, email or enrollment number..."
+          className="search-input"
+          value={search}
+          onChange={handleSearchChange}
+          disabled={loading}
+        />
+
+        <select
+          className="filter-select"
+          value={department}
+          onChange={handleDepartmentChange}
+          disabled={loading}
+        >
+          <option>All Departments</option>
+          <option>Computer Science</option>
+          <option>Information Technology</option>
+          <option>Electronics</option>
+        </select>
+
+        <select
+          className="filter-select"
+          value={semester}
+          onChange={handleSemesterChange}
+          disabled={loading}
+        >
+          <option>All Semesters</option>
+          <option value="1">1st Semester</option>
+          <option value="3">3rd Semester</option>
+          <option value="5">5th Semester</option>
+          <option value="7">7th Semester</option>
+        </select>
+      </div>
+
+      {(search.trim() ||
+        department !== "All Departments" ||
+        semester !== "All Semesters" ||
+        status !== "All Status") && (
+        <div className="active-filters-bar">
+          <div className="active-filters-left">
+            <span className="active-filters-label">
+              Active Filters:
+            </span>
+
+            {search.trim() && (
+              <span className="filter-chip">
+                Search: "{search.trim()}"
+              </span>
+            )}
+
+            {department !== "All Departments" && (
+              <span className="filter-chip">
+                {department}
+              </span>
+            )}
+
+            {semester !== "All Semesters" && (
+              <span className="filter-chip">
+                {semester} Semester
+              </span>
+            )}
+
+            {status !== "All Status" && (
+              <span className="filter-chip">
+                {status}
+              </span>
+            )}
+          </div>
+
+          <button
+            type="button"
+            className="clear-filters-button"
+            onClick={() => {
+              setSearch("");
+              setDepartment("All Departments");
+              setSemester("All Semesters");
+              setStatus("All Status");
+              setCurrentPage(1);
+            }}
+          >
+            Clear All
+          </button>
+        </div>
+      )}
+
+      <div className="student-table-card">
+        <div className="table-header">
+          <h2>Student Records</h2>
+
+          {!loading && (
+            <span>
+              {filteredStudents.length} students
+            </span>
+          )}
+        </div>
+
+        {loading ? (
+          <LoadingSpinner message="Loading student records..." />
+        ) : error ? (
+          <ErrorState
+            title="Unable to load student records"
+            message="Something went wrong while loading student data. Please try again."
+            onRetry={() => {
+              setError(false);
+              setLoading(true);
+
+              setTimeout(() => {
+                setLoading(false);
+              }, 700);
+            }}
+          />
+        ) : filteredStudents.length === 0 ? (
+          <EmptyState
+            title="No students found"
+            message="Try changing your search or filter criteria."
+            actionLabel="Clear Filters"
+            onAction={() => {
+              setSearch("");
+              setDepartment("All Departments");
+              setSemester("All Semesters");
+              setCurrentPage(1);
+            }}
+          />
+        ) : (
+          <>
+            <div className="table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Enrollment No.</th>
+                    <th>Student Name</th>
+                    <th>Email</th>
+                    <th>Department</th>
+                    <th>Semester</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {currentStudents.map((student) => (
+                    <tr key={student.id}>
+                      <td>{student.id}</td>
+
+                      <td>
+                        <div className="student-name">
+                          <div className="student-avatar">
+                            {student.name.charAt(0)}
+                          </div>
+
+                          {student.name}
+                        </div>
+                      </td>
+
+                      <td>{student.email}</td>
+
+                      <td>{student.department}</td>
+
+                      <td>{student.semester}</td>
+
+                      <td>
+                        <span
+                          className={
+                            student.status === "Active"
+                              ? "status active"
+                              : "status inactive"
+                          }
+                        >
+                          {student.status}
+                        </span>
+                      </td>
+
+                      <td>
+                        <div className="action-buttons">
+                          <button
+                            onClick={() =>
+                              setSelectedStudent(student)
+                            }
+                          >
+                            View
+                          </button>
+
+                          <button
+                            onClick={() =>
+                              setEditStudent(student)
+                            }
+                          >
+                            Edit
+                          </button>
+
+                          <button
+                            onClick={() =>
+                              handleDelete(student)
+                            }
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="pagination">
+              <div className="pagination-info">
+                Showing{" "}
+                <strong>{startIndex + 1}</strong>
+                {" - "}
+                <strong>
+                  {Math.min(
+                    startIndex + studentsPerPage,
+                    filteredStudents.length
+                  )}
+                </strong>
+                {" of "}
+                <strong>
+                  {filteredStudents.length}
+                </strong>
+                {" students"}
+              </div>
+
+              <div className="pagination-controls">
+                <button
+                  className="pagination-button"
+                  disabled={currentPage === 1}
+                  onClick={() =>
+                    setCurrentPage(currentPage - 1)
+                  }
+                >
+                  ← Previous
+                </button>
+
+                {Array.from(
+                  { length: totalPages },
+                  (_, index) => index + 1
+                ).map((page) => (
+                  <button
+                    key={page}
+                    className={`pagination-number ${
+                      currentPage === page
+                        ? "active"
+                        : ""
+                    }`}
+                    onClick={() =>
+                      setCurrentPage(page)
+                    }
+                  >
+                    {page}
+                  </button>
+                ))}
+
+                <button
+                  className="pagination-button"
+                  disabled={
+                    currentPage === totalPages
+                  }
+                  onClick={() =>
+                    setCurrentPage(currentPage + 1)
+                  }
+                >
+                  Next →
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+
+      {showModal && (
+        <AddStudentModal
+          onClose={() => setShowModal(false)}
+          onAddStudent={handleAddStudent}
+          existingStudents={studentsList}
+        />
+      )}
+
+      {selectedStudent && (
+        <StudentDetailsModal
+          student={selectedStudent}
+          onClose={() =>
+            setSelectedStudent(null)
+          }
+        />
+      )}
+
+      {editStudent && (
+        <AddStudentModal
+          student={editStudent}
+          onClose={() => setEditStudent(null)}
+          onUpdateStudent={handleUpdateStudent}
+          existingStudents={studentsList}
+        />
+      )}
+
+      {deleteStudent && (
+        <ConfirmDialog
+          title="Delete Student"
+          message={`Are you sure you want to delete ${deleteStudent.name}? This action cannot be undone.`}
+          confirmText="Delete Student"
+          cancelText="Cancel"
+          onConfirm={handleDeleteConfirmed}
+          onCancel={() => setDeleteStudent(null)}
+          danger={true}
+        />
+      )}
+    </div>
+  );
+}
+
+export default Students;
