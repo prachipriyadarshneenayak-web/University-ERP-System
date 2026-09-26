@@ -2,6 +2,8 @@ import "./App.css";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { ToastProvider } from "./context/ToastContext";
 import MainLayout from "./layouts/MainLayout";
+
+import Home from "./pages/Home";
 import Dashboard from "./pages/Dashboard";
 import Login from "./pages/Login";
 import Students from "./pages/Students";
@@ -23,6 +25,7 @@ function App() {
     <ToastProvider>
       <BrowserRouter>
         <Routes>
+          <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
 
           <Route element={<MainLayout />}>
@@ -31,7 +34,13 @@ function App() {
             <Route path="/faculty" element={<Faculty />} />
             <Route path="/departments" element={<Departments />} />
             <Route path="/subjects" element={<Subjects />} />
+
             <Route path="/attendance" element={<Attendance />} />
+            <Route path="/attendance/year" element={<Attendance />} />
+            <Route path="/attendance/program" element={<Attendance />} />
+            <Route path="/attendance/course" element={<Attendance />} />
+            <Route path="/attendance/mark" element={<Attendance />} />
+
             <Route path="/timetable" element={<Timetable />} />
             <Route path="/exams" element={<Exams />} />
             <Route path="/results" element={<Results />} />

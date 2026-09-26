@@ -6,7 +6,7 @@ function Dashboard() {
       <div className="page-header">
         <div>
           <h1>Dashboard</h1>
-          <p>Welcome to University ERP Management Portal</p>
+          <p>Welcome to  Sharda University Agra Management Portal</p>
         </div>
 
         <button className="primary-button">

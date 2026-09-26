@@ -42,8 +42,8 @@ function MainLayout() {
           <div className="logo-icon">U</div>
 
           <div>
-            <div className="logo">University ERP</div>
-            <span className="logo-subtitle">Management System</span>
+            <div className="logo">SHARDA UNIVERSITY AGRA</div>
+            {/* <span className="logo-subtitle">Management System</span> */}
           </div>
 
           <button
@@ -110,8 +110,8 @@ function MainLayout() {
             </button>
 
             <div>
-              <h2>University ERP</h2>
-              <p>Management Portal</p>
+              <h2>SHARDA UNIVERSITY AGRA</h2>
+              {/* <p>Management Portal</p> */}
             </div>
           </div>
 

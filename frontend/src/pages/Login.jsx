@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 function Login() {
+  const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
 
   const [formData, setFormData] = useState({
@@ -35,14 +37,26 @@ function Login() {
 
     setLoading(true);
 
-    // Backend authentication API will be connected here.
     setTimeout(() => {
-      setLoading(false);
+      const demoEmail = "admin@shardauniversity.ac.in";
+      const demoPassword = "Admin@123";
 
-      alert(
-        "Login form is working. Backend authentication will be connected here."
-      );
-    }, 1000);
+      if (
+        formData.email.trim().toLowerCase() === demoEmail &&
+        formData.password === demoPassword
+      ) {
+        if (rememberMe) {
+          localStorage.setItem("demoLoggedIn", "true");
+        } else {
+          sessionStorage.setItem("demoLoggedIn", "true");
+        }
+
+        navigate("/dashboard");
+      } else {
+        setLoading(false);
+        setError("Invalid email or password. Please check your credentials.");
+      }
+    }, 800);
   };
 
   return (
