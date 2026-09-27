@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useToast } from "../context/ToastContext";
 import AddStudentModal from "../components/AddStudentModal";
 import StudentDetailsModal from "../components/StudentDetailsModal";
 import LoadingSpinner from "../components/LoadingSpinner";
 import EmptyState from "../components/EmptyState";
+import ErrorState from "../components/ErrorState";
 import ConfirmDialog from "../components/ConfirmDialog";
 import studentMockData from "../services/studentMockData";
 
@@ -14,6 +15,7 @@ function Students() {
   const [search, setSearch] = useState("");
   const [department, setDepartment] = useState("All Departments");
   const [semester, setSemester] = useState("All Semesters");
+  const [status, setStatus] = useState("All Status");
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [editStudent, setEditStudent] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -21,6 +23,8 @@ function Students() {
   const [deleteStudent, setDeleteStudent] = useState(null);
 
   const [currentPage, setCurrentPage] = useState(1);
+  const [sortField, setSortField] = useState("name");
+  const [sortOrder, setSortOrder] = useState("asc");
   const studentsPerPage = 5;
 
   const [studentsList, setStudentsList] = useState(studentMockData);
@@ -54,12 +58,38 @@ function Students() {
       semester === "All Semesters" ||
       student.semester === semester;
 
+    const matchesStatus =
+      status === "All Status" ||
+      student.status === status;
+
     return (
       matchesSearch &&
       matchesDepartment &&
-      matchesSemester
+      matchesSemester &&
+      matchesStatus
     );
   });
+
+  const sortedStudents = useMemo(() => {
+    const sorted = [...filteredStudents];
+
+    sorted.sort((a, b) => {
+      const valueA = String(a[sortField] ?? "").toLowerCase();
+      const valueB = String(b[sortField] ?? "").toLowerCase();
+
+      if (valueA < valueB) {
+        return sortOrder === "asc" ? -1 : 1;
+      }
+
+      if (valueA > valueB) {
+        return sortOrder === "asc" ? 1 : -1;
+      }
+
+      return 0;
+    });
+
+    return sorted;
+  }, [filteredStudents, sortField, sortOrder]);
 
   const totalPages = Math.ceil(
     filteredStudents.length / studentsPerPage
@@ -68,7 +98,7 @@ function Students() {
   const startIndex =
     (currentPage - 1) * studentsPerPage;
 
-  const currentStudents = filteredStudents.slice(
+  const currentStudents = sortedStudents.slice(
     startIndex,
     startIndex + studentsPerPage
   );
@@ -238,6 +268,35 @@ function Students() {
       </div>
 
       <div className="student-toolbar">
+        <select
+          className="filter-select"
+          value={sortField}
+          onChange={(e) => {
+            setSortField(e.target.value);
+            setCurrentPage(1);
+          }}
+          disabled={loading}
+        >
+          <option value="name">Sort by Name</option>
+          <option value="id">Sort by Enrollment No.</option>
+          <option value="department">Sort by Department</option>
+          <option value="semester">Sort by Semester</option>
+          <option value="status">Sort by Status</option>
+        </select>
+
+        <select
+          className="filter-select"
+          value={sortOrder}
+          onChange={(e) => {
+            setSortOrder(e.target.value);
+            setCurrentPage(1);
+          }}
+          disabled={loading}
+        >
+          <option value="asc">Ascending ↑</option>
+          <option value="desc">Descending ↓</option>
+        </select>
+
         <input
           type="text"
           placeholder="Search by name, email or enrollment number..."
@@ -270,6 +329,20 @@ function Students() {
           <option value="3">3rd Semester</option>
           <option value="5">5th Semester</option>
           <option value="7">7th Semester</option>
+        </select>
+
+        <select
+          className="filter-select"
+          value={status}
+          onChange={(e) => {
+            setStatus(e.target.value);
+            setCurrentPage(1);
+          }}
+          disabled={loading}
+        >
+          <option value="All Status">All Status</option>
+          <option value="Active">Active</option>
+          <option value="Inactive">Inactive</option>
         </select>
       </div>
 
@@ -359,7 +432,10 @@ function Students() {
               setSearch("");
               setDepartment("All Departments");
               setSemester("All Semesters");
+              setStatus("All Status");
               setCurrentPage(1);
+              setSortField("name");
+              setSortOrder("asc");
             }}
           />
         ) : (
@@ -368,6 +444,7 @@ function Students() {
               <table>
                 <thead>
                   <tr>
+                    <th>#</th>
                     <th>Enrollment No.</th>
                     <th>Student Name</th>
                     <th>Email</th>
@@ -379,8 +456,9 @@ function Students() {
                 </thead>
 
                 <tbody>
-                  {currentStudents.map((student) => (
+                  {currentStudents.map((student, index) => (
                     <tr key={student.id}>
+                      <td>{startIndex + index + 1}</td>
                       <td>{student.id}</td>
 
                       <td>

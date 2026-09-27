@@ -4239,3 +4239,17 @@ th {
   max-width: 100%;
   box-sizing: border-box;
 }
+
+.dashboard-link-button {
+  border: none;
+  background: transparent;
+  color: #2563eb;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px 0;
+}
+
+.dashboard-link-button:hover {
+  text-decoration: underline;
+}

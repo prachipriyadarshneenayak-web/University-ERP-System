@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
 
 function MainLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const navigate = useNavigate();
 
   const menuItems = [
-    { path: "/", label: "Dashboard", icon: "▦" },
+    { path: "/dashboard", label: "Dashboard", icon: "▦" },
     { path: "/students", label: "Students", icon: "👨‍🎓" },
     { path: "/users", label: "Users", icon: "👥" },
     { path: "/faculty", label: "Faculty", icon: "👨‍🏫" },
@@ -24,8 +25,11 @@ function MainLayout() {
   };
 
   const handleLogout = () => {
+    localStorage.removeItem("demoLoggedIn");
+    sessionStorage.removeItem("demoLoggedIn");
+
     setSidebarOpen(false);
-    alert("Logout functionality will be connected with backend.");
+    navigate("/login");
   };
 
   return (

@@ -1,4 +1,7 @@
+import { useNavigate } from "react-router-dom";
+
 function Dashboard() {
+  const navigate = useNavigate();
   return (
     <div className="dashboard">
 
@@ -9,7 +12,10 @@ function Dashboard() {
           <p>Welcome to  Sharda University Agra Management Portal</p>
         </div>
 
-        <button className="primary-button">
+        <button
+          className="primary-button"
+          onClick={() => navigate("/students")}
+        >
           + Add New
         </button>
       </div>
@@ -88,7 +94,12 @@ function Dashboard() {
         <div className="dashboard-card">
           <div className="card-header">
             <h2>Recent Notices</h2>
-            <a href="/notices">View All</a>
+            <button
+              className="dashboard-link-button"
+              onClick={() => navigate("/notices")}
+            >
+              View All
+            </button>
           </div>
 
           <div className="notice-item">
@@ -125,7 +136,12 @@ function Dashboard() {
         <div className="dashboard-card">
           <div className="card-header">
             <h2>Upcoming Exams</h2>
-            <a href="/exams">View All</a>
+            <button
+              className="dashboard-link-button"
+              onClick={() => navigate("/exams")}
+            >
+              View All
+            </button>
           </div>
 
           <div className="exam-item">
@@ -157,7 +173,12 @@ function Dashboard() {
         <div className="dashboard-card">
           <div className="card-header">
             <h2>Today's Schedule</h2>
-            <a href="/timetable">View Timetable</a>
+            <button
+              className="dashboard-link-button"
+              onClick={() => navigate("/timetable")}
+            >
+              View Timetable
+            </button>
           </div>
 
           <div className="schedule-item">
@@ -225,10 +246,21 @@ function Dashboard() {
           </div>
 
           <div className="quick-actions">
-            <button>Add Student</button>
-            <button>Add Faculty</button>
-            <button>Create Notice</button>
-            <button>Generate Report</button>
+            <button onClick={() => navigate("/students")}>
+              Add Student
+            </button>
+
+            <button onClick={() => navigate("/faculty")}>
+              Add Faculty
+            </button>
+
+            <button onClick={() => navigate("/notices")}>
+              Create Notice
+            </button>
+
+            <button onClick={() => alert("Report generation will be connected with backend.")}>
+              Generate Report
+            </button>
           </div>
         </div>
 

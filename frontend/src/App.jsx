@@ -1,6 +1,7 @@
 import "./App.css";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { ToastProvider } from "./context/ToastContext";
+
 import MainLayout from "./layouts/MainLayout";
 
 import Home from "./pages/Home";
@@ -20,37 +21,48 @@ import Users from "./pages/Users";
 import Settings from "./pages/Settings";
 import NotFound from "./pages/NotFound";
 
+import ProtectedRoute from "./routes/ProtectedRoute";
+
 function App() {
   return (
     <ToastProvider>
       <BrowserRouter>
         <Routes>
+
+          {/* Public Pages */}
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
 
-          <Route element={<MainLayout />}>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/students" element={<Students />} />
-            <Route path="/faculty" element={<Faculty />} />
-            <Route path="/departments" element={<Departments />} />
-            <Route path="/subjects" element={<Subjects />} />
-
-            <Route path="/attendance" element={<Attendance />} />
-            <Route path="/attendance/year" element={<Attendance />} />
-            <Route path="/attendance/program" element={<Attendance />} />
-            <Route path="/attendance/course" element={<Attendance />} />
-            <Route path="/attendance/mark" element={<Attendance />} />
-
-            <Route path="/timetable" element={<Timetable />} />
-            <Route path="/exams" element={<Exams />} />
-            <Route path="/results" element={<Results />} />
-            <Route path="/fees" element={<Fees />} />
-            <Route path="/notices" element={<Notices />} />
-            <Route path="/users" element={<Users />} />
-            <Route path="/settings" element={<Settings />} />
-            <Route path="*" element={<NotFound />} />
+          {/* Protected ERP Pages */}
+          <Route element={<ProtectedRoute />}>
             
+            <Route element={<MainLayout />}>
+              <Route path="dashboard" element={<Dashboard />} />
+              <Route path="students" element={<Students />} />
+              <Route path="faculty" element={<Faculty />} />
+              <Route path="departments" element={<Departments />} />
+              <Route path="subjects" element={<Subjects />} />
+
+              <Route path="attendance" element={<Attendance />} />
+              <Route path="attendance/year" element={<Attendance />} />
+              <Route path="attendance/program" element={<Attendance />} />
+              <Route path="attendance/course" element={<Attendance />} />
+              <Route path="attendance/mark" element={<Attendance />} />
+
+              <Route path="timetable" element={<Timetable />} />
+              <Route path="exams" element={<Exams />} />
+              <Route path="results" element={<Results />} />
+              <Route path="fees" element={<Fees />} />
+              <Route path="notices" element={<Notices />} />
+              <Route path="users" element={<Users />} />
+              <Route path="settings" element={<Settings />} />
+            </Route>
+
           </Route>
+
+          {/* 404 */}
+          <Route path="*" element={<NotFound />} />
+
         </Routes>
       </BrowserRouter>
     </ToastProvider>
