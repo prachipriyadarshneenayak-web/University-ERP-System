@@ -1,17 +1,21 @@
 const Faculty = require("../models/Faculty");
 const User = require("../models/User");
+const bcrypt = require("bcryptjs");
 
 // =========================
 // CREATE FACULTY
 // =========================
 
+
 const createFaculty = async (req, res) => {
+    let createdUser = null;
+
     try {
         const {
-            user,
             facultyId,
             name,
             email,
+            password,
             phone,
             department,
             designation,
@@ -19,64 +23,93 @@ const createFaculty = async (req, res) => {
             joiningDate
         } = req.body;
 
-        if (!user || !facultyId || !name || !email || !department) {
+        if (!facultyId || !name || !email || !department || !password) {
             return res.status(400).json({
                 success: false,
-                message: "User, faculty ID, name, email and department are required"
+                message: "Faculty ID, name, email, department and password are required"
+            });
+        }
+
+        if (password.length < 6) {
+            return res.status(400).json({
+                success: false,
+                message: "Password must be at least 6 characters"
+            });
+        }
+
+        const normalizedEmail = email.trim().toLowerCase();
+
+        const existingUser = await User.findOne({
+            email: normalizedEmail
+        });
+
+        if (existingUser) {
+            return res.status(400).json({
+                success: false,
+                message: "This email is already registered"
             });
         }
 
         const existingFaculty = await Faculty.findOne({
-            $or: [{ facultyId }, { email }]
+            facultyId: facultyId.trim()
         });
 
         if (existingFaculty) {
             return res.status(400).json({
                 success: false,
-                message: "Faculty ID or email already exists"
+                message: "Faculty ID already exists"
             });
         }
 
-        const existingUser = await User.findById(user);
+        const hashedPassword = await bcrypt.hash(password, 10);
 
-        if (!existingUser) {
-            return res.status(404).json({
-                success: false,
-                message: "User not found"
-            });
-        }
-
-        if (existingUser.role !== "faculty") {
-            return res.status(400).json({
-                success: false,
-                message: "The selected user is not a faculty member"
-            });
-        }
+        createdUser = await User.create({
+            name: name.trim(),
+            email: normalizedEmail,
+            password: hashedPassword,
+            role: "faculty"
+        });
 
         const faculty = await Faculty.create({
-            user,
-            facultyId,
-            name,
-            email,
+            user: createdUser._id,
+            facultyId: facultyId.trim(),
+            name: name.trim(),
+            email: normalizedEmail,
             phone,
             department,
             designation,
             qualification,
-            joiningDate
+            joiningDate: joiningDate || undefined
         });
 
-        res.status(201).json({
+        return res.status(201).json({
             success: true,
             message: "Faculty created successfully",
             faculty
         });
 
     } catch (error) {
+        // Roll back the newly created user if faculty creation fails.
+        if (createdUser) {
+            try {
+                await User.findByIdAndDelete(createdUser._id);
+            } catch (cleanupError) {
+                console.error("User cleanup error:", cleanupError);
+            }
+        }
+
         console.error("Create Faculty Error:", error);
 
-        res.status(500).json({
+        if (error.code === 11000) {
+            return res.status(400).json({
+                success: false,
+                message: "Faculty ID or email already exists"
+            });
+        }
+
+        return res.status(500).json({
             success: false,
-            message: "Server error"
+            message: "Failed to create faculty"
         });
     }
 };
@@ -230,6 +263,46 @@ const deactivateFaculty = async (req, res) => {
     }
 };
 
+// =========================
+// DELETE FACULTY
+// =========================
+
+const deleteFaculty = async (req, res) => {
+    try {
+        const faculty = await Faculty.findOne({
+            facultyId: req.params.id
+        });
+
+        if (!faculty) {
+            return res.status(404).json({
+                success: false,
+                message: "Faculty not found"
+            });
+        }
+
+        // Delete linked user account
+        if (faculty.user) {
+            await User.findByIdAndDelete(faculty.user);
+        }
+
+        // Delete faculty record
+        await Faculty.findByIdAndDelete(faculty._id);
+
+        res.status(200).json({
+            success: true,
+            message: "Faculty deleted successfully"
+        });
+
+    } catch (error) {
+        console.error("Delete Faculty Error:", error);
+
+        res.status(500).json({
+            success: false,
+            message: "Server error"
+        });
+    }
+};
+
 
 // =========================
 // EXPORT
@@ -240,5 +313,6 @@ module.exports = {
     getFaculty,
     getFacultyById,
     updateFaculty,
-    deactivateFaculty
+    deactivateFaculty,
+    deleteFaculty
 };

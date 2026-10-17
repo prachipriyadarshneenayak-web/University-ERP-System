@@ -2,19 +2,41 @@
   Student Service
   ----------------
   This file contains all student-related API functions.
-
-  Backend API connect hone ke baad sirf yahin
-  API URLs / requests manage karne honge.
 */
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api";
 
 /**
+ * Get authentication token
+ */
+function getToken() {
+  return (
+    localStorage.getItem("erpToken") ||
+    sessionStorage.getItem("erpToken")
+  );
+}
+
+/**
+ * Get common headers
+ */
+function getHeaders() {
+  const token = getToken();
+
+  return {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`,
+  };
+}
+
+/**
  * Get all students
  */
 export async function getStudents() {
-  const response = await fetch(`${API_BASE_URL}/students`);
+  const response = await fetch(`${API_BASE_URL}/students`, {
+    method: "GET",
+    headers: getHeaders(),
+  });
 
   if (!response.ok) {
     throw new Error("Failed to fetch students.");
@@ -27,7 +49,10 @@ export async function getStudents() {
  * Get a single student by ID
  */
 export async function getStudentById(id) {
-  const response = await fetch(`${API_BASE_URL}/students/${id}`);
+  const response = await fetch(`${API_BASE_URL}/students/${id}`, {
+    method: "GET",
+    headers: getHeaders(),
+  });
 
   if (!response.ok) {
     throw new Error("Failed to fetch student.");
@@ -42,9 +67,7 @@ export async function getStudentById(id) {
 export async function createStudent(studentData) {
   const response = await fetch(`${API_BASE_URL}/students`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: getHeaders(),
     body: JSON.stringify(studentData),
   });
 
@@ -61,9 +84,7 @@ export async function createStudent(studentData) {
 export async function updateStudent(id, studentData) {
   const response = await fetch(`${API_BASE_URL}/students/${id}`, {
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: getHeaders(),
     body: JSON.stringify(studentData),
   });
 
@@ -78,13 +99,21 @@ export async function updateStudent(id, studentData) {
  * Delete a student
  */
 export async function deleteStudent(id) {
-  const response = await fetch(`${API_BASE_URL}/students/${id}`, {
-    method: "DELETE",
-  });
+  const response = await fetch(
+    `${API_BASE_URL}/students/${id}`,
+    {
+      method: "DELETE",
+      headers: getHeaders(),
+    }
+  );
+
+  const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    throw new Error("Failed to delete student.");
+    throw new Error(
+      data.message || "Failed to delete student."
+    );
   }
 
-  return response.json();
+  return data;
 }

@@ -1,17 +1,9 @@
 import { useState } from "react";
 import { useToast } from "../context/ToastContext";
+import ConfirmDialog from "../components/ConfirmDialog";
 
 function Departments() {
   const { showToast } = useToast();
-  const [showModal, setShowModal] = useState(false);
-  const [selectedDepartment, setSelectedDepartment] = useState(null);
-  const [editDepartment, setEditDepartment] = useState(null);
-
-  const [search, setSearch] = useState("");
-  const [departmentFilter, setDepartmentFilter] = useState("");
-
-  const [currentPage, setCurrentPage] = useState(1);
-  const departmentsPerPage = 5;
 
   const [departmentData, setDepartmentData] = useState([
     {
@@ -68,10 +60,25 @@ function Departments() {
     },
   ]);
 
-  // Search + Filter
+  const [showModal, setShowModal] = useState(false);
+  const [selectedDepartment, setSelectedDepartment] = useState(null);
+  const [editDepartment, setEditDepartment] = useState(null);
+  const [deleteDepartment, setDeleteDepartment] = useState(null);
+
+  const [search, setSearch] = useState("");
+  const [departmentFilter, setDepartmentFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const departmentsPerPage = 5;
+
+  const [sortField, setSortField] = useState("code");
+  const [sortOrder, setSortOrder] = useState("asc");
+
+  // Search + Filters
   const filteredDepartments = departmentData.filter(
     (department) => {
-      const searchText = search.toLowerCase();
+      const searchText = search.toLowerCase().trim();
 
       const matchesSearch =
         department.code
@@ -84,25 +91,55 @@ function Departments() {
           .toLowerCase()
           .includes(searchText);
 
-      const matchesFilter =
+      const matchesDepartment =
         departmentFilter === "" ||
         department.code === departmentFilter;
 
-      return matchesSearch && matchesFilter;
+      const matchesStatus =
+        statusFilter === "" ||
+        department.status === statusFilter;
+
+      return (
+        matchesSearch &&
+        matchesDepartment &&
+        matchesStatus
+      );
+    }
+  );
+
+  // Sorting
+  const sortedDepartments = [...filteredDepartments].sort(
+    (a, b) => {
+      const valueA = String(
+        a[sortField] ?? ""
+      ).toLowerCase();
+
+      const valueB = String(
+        b[sortField] ?? ""
+      ).toLowerCase();
+
+      if (valueA < valueB) {
+        return sortOrder === "asc" ? -1 : 1;
+      }
+
+      if (valueA > valueB) {
+        return sortOrder === "asc" ? 1 : -1;
+      }
+
+      return 0;
     }
   );
 
   // Pagination
   const totalPages = Math.ceil(
-    filteredDepartments.length /
-      departmentsPerPage
+    sortedDepartments.length / departmentsPerPage
   );
 
   const startIndex =
     (currentPage - 1) * departmentsPerPage;
 
   const currentDepartments =
-    filteredDepartments.slice(
+    sortedDepartments.slice(
       startIndex,
       startIndex + departmentsPerPage
     );
@@ -113,16 +150,43 @@ function Departments() {
 
     const form = e.target;
 
+    const departmentCode =
+      form.departmentCode.value
+        .trim()
+        .toUpperCase();
+
+    if (!/^[A-Z]{2,6}$/.test(departmentCode)) {
+      showToast(
+        "Department code must contain 2-6 letters only, e.g. CSE",
+        "error"
+      );
+      return;
+    }
+
+    const duplicateCode = departmentData.some(
+      (department) =>
+        department.code.toUpperCase() ===
+        departmentCode
+    );
+
+    if (duplicateCode) {
+      showToast(
+        "Department code already exists!",
+        "error"
+      );
+      return;
+    }
+
     const newDepartment = {
-      code: form.departmentCode.value
-        .toUpperCase(),
-      name: form.departmentName.value,
-      hod: form.hodName.value,
-      hodEmail: form.hodEmail.value,
-      contact: form.contactNumber.value,
+      code: departmentCode,
+      name: form.departmentName.value.trim(),
+      hod: form.hodName.value.trim(),
+      hodEmail: form.hodEmail.value.trim(),
+      contact: form.contactNumber.value.trim(),
       establishedYear:
         form.establishedYear.value,
-      description: form.description.value,
+      description:
+        form.description.value.trim(),
       faculty: 0,
       students: 0,
       status: "Active",
@@ -136,71 +200,232 @@ function Departments() {
     setCurrentPage(1);
     setShowModal(false);
 
-    showToast("Department deleted successfully!", "success");
+    showToast(
+      "Department added successfully!",
+      "success"
+    );
   };
 
-  // Delete Department
+  // Delete
   const handleDelete = (department) => {
-    const confirmDelete = window.confirm(
-      `Are you sure you want to delete ${department.name}?`
+    setDeleteDepartment(department);
+  };
+
+  const confirmDeleteDepartment = () => {
+    if (!deleteDepartment) return;
+
+    setDepartmentData((prev) =>
+      prev.filter(
+        (item) =>
+          item.code !== deleteDepartment.code
+      )
     );
 
-    if (confirmDelete) {
-      setDepartmentData((prev) =>
-        prev.filter(
-          (item) =>
-            item.code !== department.code
-        )
-      );
+    setDeleteDepartment(null);
 
-      alert(
-        "Department deleted successfully!"
+    showToast(
+      "Department deleted successfully!",
+      "success"
+    );
+  };
+
+  // Edit
+  const handleEditDepartment = (e) => {
+    e.preventDefault();
+
+    const form = e.target;
+
+    const departmentName =
+      form.departmentName.value.trim();
+
+    const hodName =
+      form.hodName.value.trim();
+
+    if (!departmentName || !hodName) {
+      showToast(
+        "Department name and HOD name are required!",
+        "error"
       );
+      return;
     }
+
+    setDepartmentData((prev) =>
+      prev.map((department) =>
+        department.code === editDepartment.code
+          ? {
+              ...department,
+              name: departmentName,
+              hod: hodName,
+              hodEmail:
+                form.hodEmail.value.trim(),
+              contact:
+                form.contactNumber.value.trim(),
+              establishedYear:
+                form.establishedYear.value,
+              description:
+                form.description.value.trim(),
+              status:
+                form.status.value,
+            }
+          : department
+      )
+    );
+
+    setEditDepartment(null);
+
+    showToast(
+      "Department updated successfully!",
+      "success"
+    );
+  };
+
+  // Export CSV
+  const handleExportDepartments = () => {
+    if (filteredDepartments.length === 0) {
+      showToast(
+        "No department data available to export!",
+        "error"
+      );
+      return;
+    }
+
+    const headers = [
+      "Department Code",
+      "Department Name",
+      "HOD",
+      "HOD Email",
+      "Contact",
+      "Established Year",
+      "Faculty",
+      "Students",
+      "Status",
+      "Description",
+    ];
+
+    const rows = filteredDepartments.map(
+      (department) => [
+        department.code,
+        department.name,
+        department.hod,
+        department.hodEmail,
+        department.contact,
+        department.establishedYear,
+        department.faculty,
+        department.students,
+        department.status,
+        department.description,
+      ]
+    );
+
+    const csvContent = [
+      headers,
+      ...rows,
+    ]
+      .map((row) =>
+        row
+          .map(
+            (value) =>
+              `"${String(value ?? "").replace(
+                /"/g,
+                '""'
+              )}"`
+          )
+          .join(",")
+      )
+      .join("\n");
+
+    const blob = new Blob(
+      [csvContent],
+      {
+        type: "text/csv;charset=utf-8;",
+      }
+    );
+
+    const url =
+      URL.createObjectURL(blob);
+
+    const link =
+      document.createElement("a");
+
+    link.href = url;
+    link.download =
+      "department-data.csv";
+
+    document.body.appendChild(link);
+
+    link.click();
+
+    document.body.removeChild(link);
+
+    URL.revokeObjectURL(url);
+
+    showToast(
+      "Department data exported successfully!",
+      "success"
+    );
   };
 
   // Reset Filters
   const resetFilters = () => {
     setSearch("");
     setDepartmentFilter("");
+    setStatusFilter("");
     setCurrentPage(1);
   };
 
-  return (
-    <div className="departments-page">
+  // Sorting Function
+  const handleSort = (field) => {
+    if (sortField === field) {
+      setSortOrder(
+        sortOrder === "asc"
+          ? "desc"
+          : "asc"
+      );
+    } else {
+      setSortField(field);
+      setSortOrder("asc");
+    }
+  };
 
-      {/* Page Header */}
+  return (
+    <div className="page-container">
+
+      {/* Header */}
       <div className="page-header">
         <div>
-          <h1>Department Management</h1>
+          <h1>Departments</h1>
           <p>
-            Manage university departments and
-            academic information
+            Manage university departments
+            and their information.
           </p>
         </div>
 
         <button
           className="primary-button"
-          onClick={() => setShowModal(true)}
+          onClick={() =>
+            setShowModal(true)
+          }
         >
           + Add Department
         </button>
       </div>
 
-      {/* Search & Filters */}
-      <div className="student-toolbar">
+      {/* Filters */}
+      <div className="filters-container">
 
+        {/* Search */}
         <input
           type="text"
-          className="search-input"
-          placeholder="Search by code, department name or HOD..."
+          placeholder="Search by code, name or HOD..."
           value={search}
           onChange={(e) => {
             setSearch(e.target.value);
             setCurrentPage(1);
           }}
+          className="search-input"
         />
 
+        {/* Department Filter */}
         <select
           className="filter-select"
           value={departmentFilter}
@@ -214,64 +439,191 @@ function Departments() {
           <option value="">
             All Departments
           </option>
-
           <option value="CSE">CSE</option>
           <option value="ECE">ECE</option>
           <option value="IT">IT</option>
           <option value="ME">ME</option>
         </select>
 
-        {(search || departmentFilter) && (
+        {/* Status Filter */}
+        <select
+          className="filter-select"
+          value={statusFilter}
+          onChange={(e) => {
+            setStatusFilter(
+              e.target.value
+            );
+            setCurrentPage(1);
+          }}
+        >
+          <option value="">
+            All Status
+          </option>
+          <option value="Active">
+            Active
+          </option>
+          <option value="Inactive">
+            Inactive
+          </option>
+        </select>
+
+        {/* Clear */}
+        {(search ||
+          departmentFilter ||
+          statusFilter) && (
           <button
+            type="button"
             className="secondary-button"
             onClick={resetFilters}
           >
             Clear
           </button>
         )}
-
       </div>
 
-      {/* Department Table */}
-      <div className="student-table-card">
+      {/* Active Filters */}
+      {(search ||
+        departmentFilter ||
+        statusFilter) && (
+        <div className="active-filters">
+          <strong>
+            Active Filters:
+          </strong>
+
+          {search && (
+            <span className="filter-tag">
+              Search: {search}
+            </span>
+          )}
+
+          {departmentFilter && (
+            <span className="filter-tag">
+              Department:{" "}
+              {departmentFilter}
+            </span>
+          )}
+
+          {statusFilter && (
+            <span className="filter-tag">
+              Status: {statusFilter}
+            </span>
+          )}
+
+          <button
+            type="button"
+            className="clear-filters-button"
+            onClick={resetFilters}
+          >
+            Clear All
+          </button>
+        </div>
+      )}
+
+      {/* Table Card */}
+      <div className="table-card">
 
         <div className="table-header">
-          <div>
-            <h2>Department List</h2>
+          <h2>
+            Department List
+          </h2>
 
-            <p>
-              {filteredDepartments.length}{" "}
-              departments found
-            </p>
-          </div>
+          <button
+            className="secondary-button"
+            onClick={
+              handleExportDepartments
+            }
+          >
+            Export CSV
+          </button>
         </div>
 
         <div className="table-wrapper">
-
-          <table>
+          <table className="data-table">
 
             <thead>
               <tr>
-                <th>Code</th>
-                <th>Department Name</th>
-                <th>Head of Department</th>
-                <th>Faculty</th>
-                <th>Students</th>
-                <th>Status</th>
-                <th>Actions</th>
+                <th
+                  onClick={() =>
+                    handleSort("code")
+                  }
+                  style={{
+                    cursor: "pointer",
+                  }}
+                >
+                  Code ↕
+                </th>
+
+                <th
+                  onClick={() =>
+                    handleSort("name")
+                  }
+                  style={{
+                    cursor: "pointer",
+                  }}
+                >
+                  Department Name ↕
+                </th>
+
+                <th
+                  onClick={() =>
+                    handleSort("hod")
+                  }
+                  style={{
+                    cursor: "pointer",
+                  }}
+                >
+                  Head of Department ↕
+                </th>
+
+                <th
+                  onClick={() =>
+                    handleSort("faculty")
+                  }
+                  style={{
+                    cursor: "pointer",
+                  }}
+                >
+                  Faculty ↕
+                </th>
+
+                <th
+                  onClick={() =>
+                    handleSort("students")
+                  }
+                  style={{
+                    cursor: "pointer",
+                  }}
+                >
+                  Students ↕
+                </th>
+
+                <th
+                  onClick={() =>
+                    handleSort("status")
+                  }
+                  style={{
+                    cursor: "pointer",
+                  }}
+                >
+                  Status ↕
+                </th>
+
+                <th>
+                  Actions
+                </th>
               </tr>
             </thead>
 
             <tbody>
-
-              {currentDepartments.length > 0 ? (
+              {currentDepartments.length >
+              0 ? (
                 currentDepartments.map(
                   (department) => (
-
                     <tr
-                      key={department.code}
+                      key={
+                        department.code
+                      }
                     >
-
                       <td>
                         <strong>
                           {department.code}
@@ -279,9 +631,7 @@ function Departments() {
                       </td>
 
                       <td>
-                        <strong>
-                          {department.name}
-                        </strong>
+                        {department.name}
                       </td>
 
                       <td>
@@ -298,17 +648,24 @@ function Departments() {
 
                       <td>
                         <span
-                          className={`status ${department.status.toLowerCase()}`}
+                          className={
+                            department.status ===
+                            "Active"
+                              ? "status-active"
+                              : "status-inactive"
+                          }
                         >
-                          {department.status}
+                          {
+                            department.status
+                          }
                         </span>
                       </td>
 
                       <td>
-
                         <div className="action-buttons">
 
                           <button
+                            className="view-button"
                             onClick={() =>
                               setSelectedDepartment(
                                 department
@@ -319,6 +676,7 @@ function Departments() {
                           </button>
 
                           <button
+                            className="edit-button"
                             onClick={() =>
                               setEditDepartment(
                                 department
@@ -329,6 +687,7 @@ function Departments() {
                           </button>
 
                           <button
+                            className="delete-button"
                             onClick={() =>
                               handleDelete(
                                 department
@@ -339,154 +698,89 @@ function Departments() {
                           </button>
 
                         </div>
-
                       </td>
-
                     </tr>
-
                   )
                 )
               ) : (
-
                 <tr>
-
                   <td
                     colSpan="7"
                     style={{
-                      textAlign: "center",
+                      textAlign:
+                        "center",
                       padding: "30px",
-                      color: "#6b7280",
                     }}
                   >
-                    No departments found
+                    No departments found.
                   </td>
-
                 </tr>
-
               )}
-
             </tbody>
 
           </table>
-
         </div>
 
         {/* Pagination */}
-        {filteredDepartments.length > 0 && (
+        {totalPages > 1 && (
           <div className="pagination">
 
-            <div className="pagination-info">
+            <button
+              className="secondary-button"
+              disabled={
+                currentPage === 1
+              }
+              onClick={() =>
+                setCurrentPage(
+                  currentPage - 1
+                )
+              }
+            >
+              Previous
+            </button>
 
-              Showing{" "}
-              <strong>
-                {startIndex + 1}
-              </strong>
+            <span>
+              Page {currentPage} of{" "}
+              {totalPages}
+            </span>
 
-              {" - "}
-
-              <strong>
-                {Math.min(
-                  startIndex +
-                    departmentsPerPage,
-                  filteredDepartments.length
-                )}
-              </strong>
-
-              {" of "}
-
-              <strong>
-                {filteredDepartments.length}
-              </strong>
-
-              {" departments"}
-
-            </div>
-
-            <div className="pagination-controls">
-
-              <button
-                className="pagination-button"
-                disabled={currentPage === 1}
-                onClick={() =>
-                  setCurrentPage(
-                    currentPage - 1
-                  )
-                }
-              >
-                ← Previous
-              </button>
-
-              {Array.from(
-                {
-                  length: totalPages,
-                },
-                (_, index) => index + 1
-              ).map((page) => (
-
-                <button
-                  key={page}
-                  className={`pagination-number ${
-                    currentPage === page
-                      ? "active"
-                      : ""
-                  }`}
-                  onClick={() =>
-                    setCurrentPage(page)
-                  }
-                >
-                  {page}
-                </button>
-
-              ))}
-
-              <button
-                className="pagination-button"
-                disabled={
-                  currentPage === totalPages
-                }
-                onClick={() =>
-                  setCurrentPage(
-                    currentPage + 1
-                  )
-                }
-              >
-                Next →
-              </button>
-
-            </div>
+            <button
+              className="secondary-button"
+              disabled={
+                currentPage ===
+                totalPages
+              }
+              onClick={() =>
+                setCurrentPage(
+                  currentPage + 1
+                )
+              }
+            >
+              Next
+            </button>
 
           </div>
         )}
-
       </div>
 
       {/* Add Department Modal */}
       {showModal && (
         <div className="modal-overlay">
-
-          <div className="student-modal">
+          <div className="modal">
 
             <div className="modal-header">
-
-              <div>
-                <h2>
-                  Add New Department
-                </h2>
-
-                <p>
-                  Enter department information
-                </p>
-              </div>
+              <h2>
+                Add Department
+              </h2>
 
               <button
-                className="close-button"
+                className="modal-close"
                 onClick={() =>
                   setShowModal(false)
                 }
               >
                 ×
               </button>
-
             </div>
 
             <form
@@ -495,102 +789,96 @@ function Departments() {
               }
             >
 
-              <div className="form-grid">
+              <div className="form-group">
+                <label>
+                  Department Code
+                </label>
 
-                <div className="form-field">
-                  <label>
-                    Department Code *
-                  </label>
+                <input
+                  name="departmentCode"
+                  placeholder="e.g. CSE"
+                  required
+                />
+              </div>
 
-                  <input
-                    name="departmentCode"
-                    type="text"
-                    placeholder="e.g. CSE"
-                    required
-                  />
-                </div>
+              <div className="form-group">
+                <label>
+                  Department Name
+                </label>
 
-                <div className="form-field">
-                  <label>
-                    Department Name *
-                  </label>
+                <input
+                  name="departmentName"
+                  placeholder="Department name"
+                  required
+                />
+              </div>
 
-                  <input
-                    name="departmentName"
-                    type="text"
-                    placeholder="Enter department name"
-                    required
-                  />
-                </div>
+              <div className="form-group">
+                <label>
+                  HOD Name
+                </label>
 
-                <div className="form-field">
-                  <label>
-                    HOD Name *
-                  </label>
+                <input
+                  name="hodName"
+                  placeholder="HOD name"
+                  required
+                />
+              </div>
 
-                  <input
-                    name="hodName"
-                    type="text"
-                    placeholder="Enter HOD name"
-                    required
-                  />
-                </div>
+              <div className="form-group">
+                <label>
+                  HOD Email
+                </label>
 
-                <div className="form-field">
-                  <label>
-                    HOD Email
-                  </label>
+                <input
+                  type="email"
+                  name="hodEmail"
+                  placeholder="hod@university.edu"
+                  required
+                />
+              </div>
 
-                  <input
-                    name="hodEmail"
-                    type="email"
-                    placeholder="hod@university.edu"
-                  />
-                </div>
+              <div className="form-group">
+                <label>
+                  Contact Number
+                </label>
 
-                <div className="form-field">
-                  <label>
-                    Contact Number
-                  </label>
+                <input
+                  name="contactNumber"
+                  placeholder="9876543210"
+                  required
+                />
+              </div>
 
-                  <input
-                    name="contactNumber"
-                    type="tel"
-                    placeholder="Enter contact number"
-                  />
-                </div>
+              <div className="form-group">
+                <label>
+                  Established Year
+                </label>
 
-                <div className="form-field">
-                  <label>
-                    Established Year
-                  </label>
+                <input
+                  type="number"
+                  name="establishedYear"
+                  placeholder="2020"
+                  required
+                />
+              </div>
 
-                  <input
-                    name="establishedYear"
-                    type="number"
-                    placeholder="e.g. 2010"
-                  />
-                </div>
+              <div className="form-group">
+                <label>
+                  Description
+                </label>
 
-                <div className="form-field full-width">
-                  <label>
-                    Description
-                  </label>
-
-                  <textarea
-                    name="description"
-                    rows="3"
-                    placeholder="Enter department description"
-                  ></textarea>
-                </div>
-
+                <textarea
+                  name="description"
+                  placeholder="Department description"
+                  rows="3"
+                />
               </div>
 
               <div className="modal-actions">
-
                 <button
                   type="button"
-                  className="cancel-button"
+                  className="secondary-button"
                   onClick={() =>
                     setShowModal(false)
                   }
@@ -604,404 +892,298 @@ function Departments() {
                 >
                   Add Department
                 </button>
-
               </div>
 
             </form>
-
           </div>
-
         </div>
       )}
 
       {/* View Department Modal */}
       {selectedDepartment && (
         <div className="modal-overlay">
-
-          <div className="student-details-modal">
+          <div className="modal">
 
             <div className="modal-header">
-
-              <div>
-                <h2>
-                  Department Details
-                </h2>
-
-                <p>
-                  View complete department
-                  information
-                </p>
-              </div>
+              <h2>
+                Department Details
+              </h2>
 
               <button
-                className="close-button"
+                className="modal-close"
                 onClick={() =>
-                  setSelectedDepartment(null)
+                  setSelectedDepartment(
+                    null
+                  )
                 }
               >
                 ×
               </button>
-
             </div>
 
-            <div className="student-profile-header">
+            <div className="department-details">
 
-              <div className="large-student-avatar">
-                {selectedDepartment.code}
-              </div>
+              <p>
+                <strong>
+                  Department Code:
+                </strong>{" "}
+                {
+                  selectedDepartment.code
+                }
+              </p>
 
-              <div className="student-profile-info">
+              <p>
+                <strong>
+                  Department Name:
+                </strong>{" "}
+                {
+                  selectedDepartment.name
+                }
+              </p>
 
-                <h3>
-                  {selectedDepartment.name}
-                </h3>
+              <p>
+                <strong>
+                  HOD:
+                </strong>{" "}
+                {
+                  selectedDepartment.hod
+                }
+              </p>
 
-                <p>
-                  Department Code{" "}
-                  <strong>
-                    {selectedDepartment.code}
-                  </strong>
-                </p>
+              <p>
+                <strong>
+                  HOD Email:
+                </strong>{" "}
+                {
+                  selectedDepartment.hodEmail
+                }
+              </p>
 
-                <span
-                  className={`status ${selectedDepartment.status.toLowerCase()}`}
-                >
-                  {selectedDepartment.status}
-                </span>
+              <p>
+                <strong>
+                  Contact:
+                </strong>{" "}
+                {
+                  selectedDepartment.contact
+                }
+              </p>
 
-              </div>
+              <p>
+                <strong>
+                  Established:
+                </strong>{" "}
+                {
+                  selectedDepartment.establishedYear
+                }
+              </p>
 
-            </div>
+              <p>
+                <strong>
+                  Faculty:
+                </strong>{" "}
+                {
+                  selectedDepartment.faculty
+                }
+              </p>
 
-            <div className="details-section">
+              <p>
+                <strong>
+                  Students:
+                </strong>{" "}
+                {
+                  selectedDepartment.students
+                }
+              </p>
 
-              <div className="details-section-title">
-                <h3>
-                  Academic Information
-                </h3>
-              </div>
+              <p>
+                <strong>
+                  Status:
+                </strong>{" "}
+                {
+                  selectedDepartment.status
+                }
+              </p>
 
-              <div className="student-details-grid">
-
-                <div className="detail-item">
-                  <span>
-                    Department Code
-                  </span>
-
-                  <strong>
-                    {selectedDepartment.code}
-                  </strong>
-                </div>
-
-                <div className="detail-item">
-                  <span>
-                    Department Name
-                  </span>
-
-                  <strong>
-                    {selectedDepartment.name}
-                  </strong>
-                </div>
-
-                <div className="detail-item">
-                  <span>
-                    Head of Department
-                  </span>
-
-                  <strong>
-                    {selectedDepartment.hod}
-                  </strong>
-                </div>
-
-                <div className="detail-item">
-                  <span>
-                    Established Year
-                  </span>
-
-                  <strong>
-                    {selectedDepartment.establishedYear ||
-                      "Not Available"}
-                  </strong>
-                </div>
-
-              </div>
-
-            </div>
-
-            <div className="details-section">
-
-              <div className="details-section-title">
-                <h3>
-                  Department Statistics
-                </h3>
-              </div>
-
-              <div className="student-details-grid">
-
-                <div className="detail-item">
-                  <span>
-                    Total Faculty
-                  </span>
-
-                  <strong>
-                    {selectedDepartment.faculty}
-                  </strong>
-                </div>
-
-                <div className="detail-item">
-                  <span>
-                    Total Students
-                  </span>
-
-                  <strong>
-                    {selectedDepartment.students}
-                  </strong>
-                </div>
-
-              </div>
-
-            </div>
-
-            <div className="details-section">
-
-              <div className="details-section-title">
-                <h3>
-                  Contact Information
-                </h3>
-              </div>
-
-              <div className="student-details-grid">
-
-                <div className="detail-item">
-                  <span>
-                    HOD Email
-                  </span>
-
-                  <strong>
-                    {selectedDepartment.hodEmail ||
-                      "Not Available"}
-                  </strong>
-                </div>
-
-                <div className="detail-item">
-                  <span>
-                    Contact Number
-                  </span>
-
-                  <strong>
-                    {selectedDepartment.contact ||
-                      "Not Available"}
-                  </strong>
-                </div>
-
-                <div className="detail-item">
-                  <span>
-                    Description
-                  </span>
-
-                  <strong>
-                    {selectedDepartment.description ||
-                      "Not Available"}
-                  </strong>
-                </div>
-
-              </div>
+              <p>
+                <strong>
+                  Description:
+                </strong>{" "}
+                {
+                  selectedDepartment.description
+                }
+              </p>
 
             </div>
 
             <div className="modal-actions">
-
               <button
-                className="cancel-button"
+                className="secondary-button"
                 onClick={() =>
-                  setSelectedDepartment(null)
+                  setSelectedDepartment(
+                    null
+                  )
                 }
               >
                 Close
               </button>
-
             </div>
 
           </div>
-
         </div>
       )}
 
       {/* Edit Department Modal */}
       {editDepartment && (
         <div className="modal-overlay">
-
-          <div className="student-modal">
+          <div className="modal">
 
             <div className="modal-header">
-
-              <div>
-                <h2>
-                  Edit Department
-                </h2>
-
-                <p>
-                  Update department information
-                </p>
-              </div>
+              <h2>
+                Edit Department
+              </h2>
 
               <button
-                className="close-button"
+                className="modal-close"
                 onClick={() =>
                   setEditDepartment(null)
                 }
               >
                 ×
               </button>
-
             </div>
 
             <form
-              onSubmit={(e) => {
-                e.preventDefault();
-
-                const form = e.target;
-
-                const updatedDepartment = {
-                  ...editDepartment,
-                  name:
-                    form.departmentName.value,
-                  hod:
-                    form.hodName.value,
-                  hodEmail:
-                    form.hodEmail.value,
-                  contact:
-                    form.contactNumber.value,
-                  establishedYear:
-                    form.establishedYear.value,
-                  description:
-                    form.description.value,
-                };
-
-                setDepartmentData((prev) =>
-                  prev.map((item) =>
-                    item.code ===
-                    editDepartment.code
-                      ? updatedDepartment
-                      : item
-                  )
-                );
-
-                setEditDepartment(null);
-
-                alert(
-                  "Department updated successfully!"
-                );
-              }}
+              onSubmit={
+                handleEditDepartment
+              }
             >
 
-              <div className="form-grid">
+              <div className="form-group">
+                <label>
+                  Department Code
+                </label>
 
-                <div className="form-field">
-                  <label>
-                    Department Code
-                  </label>
+                <input
+                  value={
+                    editDepartment.code
+                  }
+                  disabled
+                />
+              </div>
 
-                  <input
-                    value={
-                      editDepartment.code
-                    }
-                    disabled
-                  />
-                </div>
+              <div className="form-group">
+                <label>
+                  Department Name
+                </label>
 
-                <div className="form-field">
-                  <label>
-                    Department Name *
-                  </label>
+                <input
+                  name="departmentName"
+                  defaultValue={
+                    editDepartment.name
+                  }
+                  required
+                />
+              </div>
 
-                  <input
-                    name="departmentName"
-                    defaultValue={
-                      editDepartment.name
-                    }
-                    required
-                  />
-                </div>
+              <div className="form-group">
+                <label>
+                  HOD Name
+                </label>
 
-                <div className="form-field">
-                  <label>
-                    HOD Name *
-                  </label>
+                <input
+                  name="hodName"
+                  defaultValue={
+                    editDepartment.hod
+                  }
+                  required
+                />
+              </div>
 
-                  <input
-                    name="hodName"
-                    defaultValue={
-                      editDepartment.hod
-                    }
-                    required
-                  />
-                </div>
+              <div className="form-group">
+                <label>
+                  HOD Email
+                </label>
 
-                <div className="form-field">
-                  <label>
-                    HOD Email
-                  </label>
+                <input
+                  type="email"
+                  name="hodEmail"
+                  defaultValue={
+                    editDepartment.hodEmail
+                  }
+                />
+              </div>
 
-                  <input
-                    name="hodEmail"
-                    type="email"
-                    defaultValue={
-                      editDepartment.hodEmail
-                    }
-                  />
-                </div>
+              <div className="form-group">
+                <label>
+                  Contact Number
+                </label>
 
-                <div className="form-field">
-                  <label>
-                    Contact Number
-                  </label>
+                <input
+                  name="contactNumber"
+                  defaultValue={
+                    editDepartment.contact
+                  }
+                />
+              </div>
 
-                  <input
-                    name="contactNumber"
-                    defaultValue={
-                      editDepartment.contact
-                    }
-                  />
-                </div>
+              <div className="form-group">
+                <label>
+                  Established Year
+                </label>
 
-                <div className="form-field">
-                  <label>
-                    Established Year
-                  </label>
+                <input
+                  type="number"
+                  name="establishedYear"
+                  defaultValue={
+                    editDepartment.establishedYear
+                  }
+                />
+              </div>
 
-                  <input
-                    name="establishedYear"
-                    type="number"
-                    defaultValue={
-                      editDepartment.establishedYear
-                    }
-                  />
-                </div>
+              <div className="form-group">
+                <label>
+                  Status
+                </label>
 
-                <div className="form-field full-width">
-                  <label>
-                    Description
-                  </label>
+                <select
+                  name="status"
+                  defaultValue={
+                    editDepartment.status
+                  }
+                >
+                  <option value="Active">
+                    Active
+                  </option>
 
-                  <textarea
-                    name="description"
-                    rows="3"
-                    defaultValue={
-                      editDepartment.description
-                    }
-                  ></textarea>
-                </div>
+                  <option value="Inactive">
+                    Inactive
+                  </option>
+                </select>
+              </div>
 
+              <div className="form-group">
+                <label>
+                  Description
+                </label>
+
+                <textarea
+                  name="description"
+                  defaultValue={
+                    editDepartment.description
+                  }
+                  rows="3"
+                />
               </div>
 
               <div className="modal-actions">
 
                 <button
                   type="button"
-                  className="cancel-button"
+                  className="secondary-button"
                   onClick={() =>
-                    setEditDepartment(null)
+                    setEditDepartment(
+                      null
+                    )
                   }
                 >
                   Cancel
@@ -1017,11 +1199,31 @@ function Departments() {
               </div>
 
             </form>
-
           </div>
-
         </div>
       )}
+
+      {/* Delete Confirmation */}
+      <ConfirmDialog
+        isOpen={
+          !!deleteDepartment
+        }
+        title="Delete Department"
+        message={
+          deleteDepartment
+            ? `Are you sure you want to delete ${deleteDepartment.name}?`
+            : ""
+        }
+        confirmText="Delete"
+        cancelText="Cancel"
+        onConfirm={
+          confirmDeleteDepartment
+        }
+        onCancel={() =>
+          setDeleteDepartment(null)
+        }
+        danger={true}
+      />
 
     </div>
   );

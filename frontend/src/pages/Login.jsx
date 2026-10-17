@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 
 function Login() {
   const navigate = useNavigate();
@@ -25,7 +26,7 @@ function Login() {
     setError("");
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     setError("");
@@ -35,29 +36,47 @@ function Login() {
       return;
     }
 
-    setLoading(true);
+    try {
+      setLoading(true);
 
-    setTimeout(() => {
-      const demoEmail = "admin@shardauniversity.ac.in";
-      const demoPassword = "Admin@123";
-
-      if (
-        formData.email.trim().toLowerCase() === demoEmail &&
-        formData.password === demoPassword
-      ) {
-        if (rememberMe) {
-          localStorage.setItem("demoLoggedIn", "true");
-        } else {
-          sessionStorage.setItem("demoLoggedIn", "true");
+      const response = await fetch(
+        "http://localhost:5000/api/auth/login",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            email: formData.email.trim(),
+            password: formData.password,
+          }),
         }
+      );
 
-        navigate("/dashboard");
-      } else {
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        setError(data.message || "Invalid email or password.");
         setLoading(false);
-        setError("Invalid email or password. Please check your credentials.");
+        return;
       }
-    }, 800);
+
+      // Save user + JWT token in AuthContext
+      login(data.user, data.token, rememberMe);
+
+      navigate("/dashboard");
+    } catch (error) {
+      console.error("Login Error:", error);
+
+      setError(
+        "Unable to connect to server. Please make sure backend is running."
+      );
+
+      setLoading(false);
+    }
   };
+
+  const { login } = useAuth();
 
   return (
     <div className="login-page">
@@ -66,13 +85,13 @@ function Login() {
 
         {/* Logo */}
         <div className="login-logo">
-          U
+          SUA
         </div>
 
         {/* Header */}
         <div className="login-header">
-          <h1>University ERP</h1>
-          <p>Management Portal</p>
+          <h1>SHARDA UNIVERSITY AGRA</h1>
+          {/* <p>Management Portal</p> */}
         </div>
 
         {/* Login Form */}

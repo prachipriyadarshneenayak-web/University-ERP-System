@@ -1,4 +1,5 @@
 function ConfirmDialog({
+  isOpen = false,
   title = "Confirm Action",
   message = "Are you sure you want to continue?",
   confirmText = "Confirm",
@@ -7,9 +8,15 @@ function ConfirmDialog({
   onCancel,
   danger = true,
 }) {
+  // Dialog closed hai to kuch render nahi hoga
+  if (!isOpen) {
+    return null;
+  }
+
   return (
     <div className="modal-overlay">
       <div className="confirm-dialog">
+
         <div className="confirm-dialog-icon">
           {danger ? "!" : "?"}
         </div>
@@ -20,6 +27,7 @@ function ConfirmDialog({
         </div>
 
         <div className="confirm-dialog-actions">
+
           <button
             type="button"
             className="cancel-button"
@@ -30,12 +38,18 @@ function ConfirmDialog({
 
           <button
             type="button"
-            className={danger ? "danger-button" : "primary-button"}
+            className={
+              danger
+                ? "danger-button"
+                : "primary-button"
+            }
             onClick={onConfirm}
           >
             {confirmText}
           </button>
+
         </div>
+
       </div>
     </div>
   );

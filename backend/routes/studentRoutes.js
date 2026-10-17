@@ -5,7 +5,8 @@ const {
     getStudents,
     getStudentById,
     updateStudent,
-    deactivateStudent
+    deactivateStudent,
+    deleteStudent
 } = require("../controllers/studentController");
 
 const { protect, authorize } = require("../middleware/authMiddleware");
@@ -51,5 +52,7 @@ router.patch(
     authorize("admin"),
     deactivateStudent
 );
+
+router.delete("/:id", protect, authorize("admin"), deleteStudent);
 
 module.exports = router;

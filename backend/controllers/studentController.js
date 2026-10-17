@@ -1,5 +1,6 @@
 const Student = require("../models/Student");
 const User = require("../models/User");
+const bcrypt = require("bcryptjs");
 
 // =========================
 // CREATE STUDENT
@@ -8,7 +9,6 @@ const User = require("../models/User");
 const createStudent = async (req, res) => {
     try {
         const {
-            user,
             studentId,
             name,
             email,
@@ -22,13 +22,15 @@ const createStudent = async (req, res) => {
             address
         } = req.body;
 
-        if (!user || !studentId || !name || !email) {
+        // Required fields
+        if (!studentId || !name || !email) {
             return res.status(400).json({
                 success: false,
-                message: "User, student ID, name and email are required"
+                message: "Student ID, name and email are required"
             });
         }
 
+        // Check duplicate student
         const existingStudent = await Student.findOne({
             $or: [{ studentId }, { email }]
         });
@@ -40,24 +42,35 @@ const createStudent = async (req, res) => {
             });
         }
 
-        const existingUser = await User.findById(user);
+        // Check duplicate user email
+        const existingUser = await User.findOne({ email });
 
-        if (!existingUser) {
-            return res.status(404).json({
-                success: false,
-                message: "User not found"
-            });
-        }
-
-        if (existingUser.role !== "student") {
+        if (existingUser) {
             return res.status(400).json({
                 success: false,
-                message: "The selected user is not a student"
+                message: "A user with this email already exists"
             });
         }
 
+        // Generate initial password
+        const initialPassword = `${studentId}@123`;
+
+        const hashedPassword = await bcrypt.hash(
+            initialPassword,
+            10
+        );
+
+        // Create student user account
+        const user = await User.create({
+            name,
+            email,
+            password: hashedPassword,
+            role: "student"
+        });
+
+        // Create student record
         const student = await Student.create({
-            user,
+            user: user._id,
             studentId,
             name,
             email,
@@ -172,7 +185,8 @@ const updateStudent = async (req, res) => {
             "course",
             "semester",
             "admissionYear",
-            "address"
+            "address",
+            "isActive"
         ];
 
         allowedFields.forEach((field) => {
@@ -234,6 +248,44 @@ const deactivateStudent = async (req, res) => {
     }
 };
 
+// =========================
+// DELETE STUDENT
+// =========================
+
+const deleteStudent = async (req, res) => {
+    try {
+        const student = await Student.findById(req.params.id);
+
+        if (!student) {
+            return res.status(404).json({
+                success: false,
+                message: "Student not found"
+            });
+        }
+
+        // Delete linked user account
+        if (student.user) {
+            await User.findByIdAndDelete(student.user);
+        }
+
+        // Delete student record
+        await Student.findByIdAndDelete(req.params.id);
+
+        res.status(200).json({
+            success: true,
+            message: "Student deleted successfully"
+        });
+
+    } catch (error) {
+        console.error("Delete Student Error:", error);
+
+        res.status(500).json({
+            success: false,
+            message: "Server error"
+        });
+    }
+};
+
 
 // =========================
 // EXPORT
@@ -244,5 +296,6 @@ module.exports = {
     getStudents,
     getStudentById,
     updateStudent,
-    deactivateStudent
+    deactivateStudent,
+    deleteStudent
 };

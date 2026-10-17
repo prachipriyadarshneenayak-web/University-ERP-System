@@ -6,7 +6,8 @@ import LoadingSpinner from "../components/LoadingSpinner";
 import EmptyState from "../components/EmptyState";
 import ErrorState from "../components/ErrorState";
 import ConfirmDialog from "../components/ConfirmDialog";
-import studentMockData from "../services/studentMockData";
+// import studentMockData from "../services/studentMockData";
+import {getStudents,createStudent,updateStudent,deleteStudent,} from "../services/studentService";
 
 function Students() {
   const { showToast } = useToast();
@@ -20,26 +21,110 @@ function Students() {
   const [editStudent, setEditStudent] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const [deleteStudent, setDeleteStudent] = useState(null);
+  const [studentToDelete, setStudentToDelete] = useState(null);
 
   const [currentPage, setCurrentPage] = useState(1);
   const [sortField, setSortField] = useState("name");
   const [sortOrder, setSortOrder] = useState("asc");
   const studentsPerPage = 5;
 
-  const [studentsList, setStudentsList] = useState(studentMockData);
+  // const [studentsList, setStudentsList] = useState(studentMockData);
+  const [studentsList, setStudentsList] = useState([]);
 
-  // Simulated loading state.
-  // Later this will be replaced by the backend API call.
+  // useEffect(() => {
+  //   const fetchStudents = async () => {
+  //     try {
+  //       setLoading(true);
+  //       setError(false);
+
+  //       const data = await getStudents();
+
+  //       if (!data.success) {
+  //         throw new Error(
+  //           data.message || "Failed to load students."
+  //         );
+  //       }
+
+  //       const formattedStudents = data.students.map((student) => ({
+  //         id: student.studentId,
+  //         name: student.name,
+  //         email: student.email,
+  //         phone: student.phone || "",
+  //         department: student.department || "",
+  //         program: student.course || "",
+  //         semester: String(student.semester || ""),
+  //         section: student.section || "",
+  //         status: student.isActive ? "Active" : "Inactive",
+  //         dateOfBirth: student.dateOfBirth,
+  //         gender: student.gender,
+  //         admissionYear: student.admissionYear,
+  //         address: student.address,
+  //         user: student.user,
+  //         _id: student._id,
+  //       }));
+
+  //       setStudentsList(formattedStudents);
+  //     } catch (error) {
+  //       console.error("Fetch Students Error:", error);
+  //       setError(true);
+  //     } finally {
+  //       setLoading(false);
+  //     }
+  //   };
+
+  //   fetchStudents();
+  // }, []);
+
   useEffect(() => {
-    setLoading(true);
-    setError(false);
+    const fetchStudents = async () => {
+      try {
+        setLoading(true);
+        setError(false);
 
-    const timer = setTimeout(() => {
-      setLoading(false);
-    }, 700);
+        const data = await getStudents();
 
-    return () => clearTimeout(timer);
+        if (!data.success) {
+          throw new Error(
+            data.message || "Failed to load students."
+          );
+        }
+
+        const formattedStudents = data.students.map(
+          (student) => ({
+            id: student.studentId,
+            name: student.name,
+            email: student.email,
+            phone: student.phone || "",
+            department: student.department || "",
+            program: student.course || "",
+            semester: String(student.semester || ""),
+            section: student.section || "",
+            status: student.isActive
+              ? "Active"
+              : "Inactive",
+            dateOfBirth: student.dateOfBirth,
+            gender: student.gender,
+            admissionYear: student.admissionYear,
+            address: student.address,
+            user: student.user,
+            _id: student._id,
+          })
+        );
+
+        setStudentsList(formattedStudents);
+      } catch (error) {
+        console.error(
+          "Fetch Students Error:",
+          error
+        );
+
+        setError(true);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchStudents();
   }, []);
 
   const filteredStudents = studentsList.filter((student) => {
@@ -103,51 +188,171 @@ function Students() {
     startIndex + studentsPerPage
   );
 
-  const handleAddStudent = (newStudent) => {
-    setStudentsList((prev) => [...prev, newStudent]);
-    setCurrentPage(1);
-    setShowModal(false);
+  const handleAddStudent = async (newStudent) => {
+    try {
+      const studentData = {
+        studentId: newStudent.id,
+        name: newStudent.name,
+        email: newStudent.email,
+        phone: newStudent.phone,
+        dateOfBirth: newStudent.dateOfBirth,
+        gender: newStudent.gender,
+        department: newStudent.department,
+        course: newStudent.program,
+        semester: Number(newStudent.semester),
+        section: newStudent.section,
+        address: newStudent.address,
+      };
 
-    showToast("Student added successfully!", "success");
+      const data = await createStudent(studentData);
+
+      if (!data.success) {
+        throw new Error(
+          data.message || "Failed to add student."
+        );
+      }
+
+      setStudentsList((prev) => [
+        {
+          id: data.student.studentId,
+          name: data.student.name,
+          email: data.student.email,
+          phone: data.student.phone || "",
+          department: data.student.department || "",
+          program: data.student.course || "",
+          semester: String(data.student.semester || ""),
+          section: data.student.section || "",
+          status: data.student.isActive
+            ? "Active"
+            : "Inactive",
+          dateOfBirth: data.student.dateOfBirth,
+          gender: data.student.gender,
+          admissionYear: data.student.admissionYear,
+          address: data.student.address,
+          user: data.student.user,
+          _id: data.student._id,
+        },
+        ...prev,
+      ]);
+
+      setCurrentPage(1);
+      setShowModal(false);
+
+      showToast("Student added successfully!", "success");
+    } catch (error) {
+      console.error("Add Student Error:", error);
+
+      showToast(
+        error.message || "Failed to add student.",
+        "error"
+      );
+    }
   };
 
-  const handleUpdateStudent = (updatedStudent) => {
-    setStudentsList((prev) =>
-      prev.map((student) =>
-        student.id === updatedStudent.id
-          ? updatedStudent
-          : student
-      )
-    );
+  const handleUpdateStudent = async (updatedStudent) => {
+    try {
+      const studentData = {
+        name: updatedStudent.name,
+        email: updatedStudent.email,
+        phone: updatedStudent.phone,
+        dateOfBirth: updatedStudent.dateOfBirth,
+        gender: updatedStudent.gender,
+        department: updatedStudent.department,
+        course: updatedStudent.program,
+        semester: Number(updatedStudent.semester),
+        address: updatedStudent.address,
+        isActive: updatedStudent.status === "Active",
+      };
 
-    setEditStudent(null);
+      const data = await updateStudent(
+        updatedStudent.id,
+        studentData
+      );
 
-    showToast("Student updated successfully!", "success");
+      if (!data.success) {
+        throw new Error(
+          data.message || "Failed to update student."
+        );
+      }
+
+      setStudentsList((prev) =>
+        prev.map((student) =>
+          student.id === updatedStudent.id
+            ? {
+                ...student,
+                ...updatedStudent,
+                status: data.student.isActive
+                  ? "Active"
+                  : "Inactive",
+              }
+            : student
+        )
+      );
+
+      setEditStudent(null);
+
+      showToast(
+        "Student updated successfully!",
+        "success"
+      );
+    } catch (error) {
+      console.error(
+        "Update Student Error:",
+        error
+      );
+
+      showToast(
+        error.message || "Failed to update student.",
+        "error"
+      );
+    }
   };
 
   const handleDelete = (student) => {
-    setDeleteStudent(student);
+    setStudentToDelete(student);
   };
 
-  const handleDeleteConfirmed = () => {
-    if (!deleteStudent) return;
+  const handleDeleteConfirmed = async () => {
+    try {
+      console.log(
+        "Student selected for delete:",
+        studentToDelete
+      );
 
-    setStudentsList((prev) =>
-      prev.filter(
-        (item) => item.id !== deleteStudent.id
-      )
-    );
+      if (!studentToDelete?._id) {
+        showToast(
+          "Student database ID is missing.",
+          "error"
+        );
+        return;
+      }
 
-    showToast("Student deleted successfully!", "success");
+      await deleteStudent(studentToDelete._id);
 
-    if (
-      currentStudents.length === 1 &&
-      currentPage > 1
-    ) {
-      setCurrentPage(currentPage - 1);
+      setStudentsList((prev) =>
+        prev.filter(
+          (student) =>
+            student._id !== studentToDelete._id
+        )
+      );
+
+      setStudentToDelete(null);
+
+      showToast(
+        "Student deleted successfully!",
+        "success"
+      );
+    } catch (error) {
+      console.error(
+        "Delete Student Error:",
+        error
+      );
+
+      showToast(
+        error.message || "Failed to delete student.",
+        "error"
+      );
     }
-
-    setDeleteStudent(null);
   };
 
   const handleExportStudents = () => {
@@ -326,9 +531,13 @@ function Students() {
         >
           <option>All Semesters</option>
           <option value="1">1st Semester</option>
+          <option value="2">2th Semester</option>
           <option value="3">3rd Semester</option>
+          <option value="4">4th Semester</option>
           <option value="5">5th Semester</option>
+          <option value="6">6th Semester</option>
           <option value="7">7th Semester</option>
+          <option value="8">8th Semester</option>
         </select>
 
         <select
@@ -613,14 +822,15 @@ function Students() {
         />
       )}
 
-      {deleteStudent && (
+      {studentToDelete && (
         <ConfirmDialog
+          isOpen={true}
           title="Delete Student"
-          message={`Are you sure you want to delete ${deleteStudent.name}? This action cannot be undone.`}
+          message={`Are you sure you want to permanently delete ${studentToDelete.name}? This action cannot be undone.`}
           confirmText="Delete Student"
           cancelText="Cancel"
           onConfirm={handleDeleteConfirmed}
-          onCancel={() => setDeleteStudent(null)}
+          onCancel={() => setStudentToDelete(null)}
           danger={true}
         />
       )}

@@ -141,7 +141,7 @@ function AddStudentModal({
       semester: formData.semester,
       section: formData.section,
       address: formData.address.trim(),
-      status: student?.status || "Active",
+      status: formData.status,
     };
 
     if (isEditMode) {
