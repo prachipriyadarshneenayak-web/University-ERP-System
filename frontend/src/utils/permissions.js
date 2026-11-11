@@ -5,6 +5,7 @@ const rolePermissions = {
     "faculty",
     "departments",
     "subjects",
+    "courses",
     "attendance",
     "timetable",
     "exams",
@@ -17,6 +18,7 @@ const rolePermissions = {
 
   faculty: [
     "dashboard",
+    "courses",
     "students",
     "attendance",
     "timetable",
@@ -28,6 +30,7 @@ const rolePermissions = {
 
   student: [
     "dashboard",
+    "courses",
     "attendance",
     "timetable",
     "exams",

@@ -1,64 +1,49 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useToast } from "../context/ToastContext";
 import ConfirmDialog from "../components/ConfirmDialog";
+
+import {
+  getDepartments,
+  createDepartment,
+  updateDepartment,
+  deleteDepartment as deleteDepartmentAPI,
+} from "../services/departmentService";
 
 function Departments() {
   const { showToast } = useToast();
 
-  const [departmentData, setDepartmentData] = useState([
-    {
-      code: "CSE",
-      name: "Computer Science & Engineering",
-      hod: "Dr. Rahul Sharma",
-      hodEmail: "rahul.sharma@university.edu",
-      contact: "9876543201",
-      establishedYear: "2010",
-      description:
-        "Department of Computer Science and Engineering.",
-      faculty: 18,
-      students: 320,
-      status: "Active",
-    },
-    {
-      code: "ECE",
-      name: "Electronics & Communication",
-      hod: "Dr. Amit Kumar",
-      hodEmail: "amit.kumar@university.edu",
-      contact: "9876543202",
-      establishedYear: "2011",
-      description:
-        "Department of Electronics and Communication Engineering.",
-      faculty: 15,
-      students: 280,
-      status: "Active",
-    },
-    {
-      code: "IT",
-      name: "Information Technology",
-      hod: "Dr. Neha Verma",
-      hodEmail: "neha.verma@university.edu",
-      contact: "9876543203",
-      establishedYear: "2012",
-      description:
-        "Department of Information Technology.",
-      faculty: 14,
-      students: 250,
-      status: "Active",
-    },
-    {
-      code: "ME",
-      name: "Mechanical Engineering",
-      hod: "Dr. Suresh Singh",
-      hodEmail: "suresh.singh@university.edu",
-      contact: "9876543204",
-      establishedYear: "2009",
-      description:
-        "Department of Mechanical Engineering.",
-      faculty: 12,
-      students: 210,
-      status: "Active",
-    },
-  ]);
+  useEffect(() => {
+    loadDepartments();
+  }, []);
+
+  const loadDepartments = async () => {
+    try {
+      setLoading(true);
+
+      const departments = await getDepartments();
+
+      setDepartmentData(
+        departments.map((department) => ({
+          ...department,
+          hodEmail: department.email || "",
+          faculty: department.faculty ?? 0,
+          students: department.students ?? 0,
+          establishedYear: department.establishedYear ?? "",
+        }))
+      );
+    } catch (error) {
+      showToast(
+        error.message || "Failed to load departments.",
+        "error"
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const [departmentData, setDepartmentData] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
   const [showModal, setShowModal] = useState(false);
   const [selectedDepartment, setSelectedDepartment] = useState(null);
@@ -145,15 +130,15 @@ function Departments() {
     );
 
   // Add Department
-  const handleAddDepartment = (e) => {
+  const handleAddDepartment = async (e) => {
     e.preventDefault();
+
+    if (saving) return;
 
     const form = e.target;
 
     const departmentCode =
-      form.departmentCode.value
-        .trim()
-        .toUpperCase();
+      form.departmentCode.value.trim().toUpperCase();
 
     if (!/^[A-Z]{2,6}$/.test(departmentCode)) {
       showToast(
@@ -165,15 +150,11 @@ function Departments() {
 
     const duplicateCode = departmentData.some(
       (department) =>
-        department.code.toUpperCase() ===
-        departmentCode
+        department.code.toUpperCase() === departmentCode
     );
 
     if (duplicateCode) {
-      showToast(
-        "Department code already exists!",
-        "error"
-      );
+      showToast("Department code already exists!", "error");
       return;
     }
 
@@ -181,29 +162,47 @@ function Departments() {
       code: departmentCode,
       name: form.departmentName.value.trim(),
       hod: form.hodName.value.trim(),
-      hodEmail: form.hodEmail.value.trim(),
+      email: form.hodEmail.value.trim(),
       contact: form.contactNumber.value.trim(),
-      establishedYear:
-        form.establishedYear.value,
-      description:
-        form.description.value.trim(),
-      faculty: 0,
-      students: 0,
+      establishedYear: Number(form.establishedYear.value),
+      description: form.description.value.trim(),
       status: "Active",
     };
 
-    setDepartmentData((prev) => [
-      ...prev,
-      newDepartment,
-    ]);
+    try {
+      setSaving(true);
 
-    setCurrentPage(1);
-    setShowModal(false);
+      const savedDepartment =
+        await createDepartment(newDepartment);
 
-    showToast(
-      "Department added successfully!",
-      "success"
-    );
+      setDepartmentData((prev) => [
+        ...prev,
+        {
+          ...savedDepartment,
+          hodEmail: savedDepartment.email || "",
+          faculty: savedDepartment.faculty ?? 0,
+          students: savedDepartment.students ?? 0,
+          establishedYear:
+            savedDepartment.establishedYear ?? "",
+        },
+      ]);
+
+      setCurrentPage(1);
+      setShowModal(false);
+      form.reset();
+
+      showToast(
+        "Department added successfully!",
+        "success"
+      );
+    } catch (error) {
+      showToast(
+        error.message || "Failed to add department.",
+        "error"
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   // Delete
@@ -211,35 +210,46 @@ function Departments() {
     setDeleteDepartment(department);
   };
 
-  const confirmDeleteDepartment = () => {
-    if (!deleteDepartment) return;
+  const confirmDeleteDepartment = async () => {
+    if (!deleteDepartment || saving) return;
 
-    setDepartmentData((prev) =>
-      prev.filter(
-        (item) =>
-          item.code !== deleteDepartment.code
-      )
-    );
+    try {
+      setSaving(true);
 
-    setDeleteDepartment(null);
+      await deleteDepartmentAPI(deleteDepartment._id);
 
-    showToast(
-      "Department deleted successfully!",
-      "success"
-    );
+      setDepartmentData((prev) =>
+        prev.filter(
+          (department) =>
+            department._id !== deleteDepartment._id
+        )
+      );
+
+      setDeleteDepartment(null);
+
+      showToast(
+        "Department deleted successfully!",
+        "success"
+      );
+    } catch (error) {
+      showToast(
+        error.message || "Failed to delete department.",
+        "error"
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   // Edit
-  const handleEditDepartment = (e) => {
+  const handleEditDepartment = async (e) => {
     e.preventDefault();
 
+    if (saving || !editDepartment) return;
+
     const form = e.target;
-
-    const departmentName =
-      form.departmentName.value.trim();
-
-    const hodName =
-      form.hodName.value.trim();
+    const departmentName = form.departmentName.value.trim();
+    const hodName = form.hodName.value.trim();
 
     if (!departmentName || !hodName) {
       showToast(
@@ -249,35 +259,58 @@ function Departments() {
       return;
     }
 
-    setDepartmentData((prev) =>
-      prev.map((department) =>
-        department.code === editDepartment.code
-          ? {
-              ...department,
-              name: departmentName,
-              hod: hodName,
-              hodEmail:
-                form.hodEmail.value.trim(),
-              contact:
-                form.contactNumber.value.trim(),
-              establishedYear:
-                form.establishedYear.value,
-              description:
-                form.description.value.trim(),
-              status:
-                form.status.value,
-            }
-          : department
-      )
-    );
+    const updates = {
+      name: departmentName,
+      hod: hodName,
+      email: form.hodEmail.value.trim(),
+      contact: form.contactNumber.value.trim(),
+      establishedYear: form.establishedYear.value
+        ? Number(form.establishedYear.value)
+        : null,
+      description: form.description.value.trim(),
+      status: form.status.value,
+    };
 
-    setEditDepartment(null);
+    try {
+      setSaving(true);
 
-    showToast(
-      "Department updated successfully!",
-      "success"
-    );
+      const updatedDepartment = await updateDepartment(
+        editDepartment._id,
+        updates
+      );
+
+      setDepartmentData((prev) =>
+        prev.map((department) =>
+          department._id === updatedDepartment._id
+            ? {
+                ...department,
+                ...updatedDepartment,
+                hodEmail: updatedDepartment.email || "",
+                faculty: updatedDepartment.faculty ?? 0,
+                students: updatedDepartment.students ?? 0,
+                establishedYear:
+                  updatedDepartment.establishedYear ?? "",
+              }
+            : department
+        )
+      );
+
+      setEditDepartment(null);
+
+      showToast(
+        "Department updated successfully!",
+        "success"
+      );
+    } catch (error) {
+      showToast(
+        error.message || "Failed to update department.",
+        "error"
+      );
+    } finally {
+      setSaving(false);
+    }
   };
+
 
   // Export CSV
   const handleExportDepartments = () => {
@@ -436,13 +469,12 @@ function Departments() {
             setCurrentPage(1);
           }}
         >
-          <option value="">
-            All Departments
-          </option>
-          <option value="CSE">CSE</option>
-          <option value="ECE">ECE</option>
-          <option value="IT">IT</option>
-          <option value="ME">ME</option>
+          <option value=""> All Departments </option>
+          {departmentData.map((department) => (
+            <option key={department._id} value={department.code}>
+              {department.code}
+            </option>
+          ))}
         </select>
 
         {/* Status Filter */}
@@ -615,8 +647,13 @@ function Departments() {
             </thead>
 
             <tbody>
-              {currentDepartments.length >
-              0 ? (
+              {loading ? (
+                <tr>
+                  <td colSpan="7" style={{ textAlign: "center", padding: "30px" }}>
+                    Loading departments...
+                  </td>
+                </tr>
+              ) : currentDepartments.length > 0 ? (
                 currentDepartments.map(
                   (department) => (
                     <tr

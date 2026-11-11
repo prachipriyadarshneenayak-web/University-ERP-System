@@ -14,6 +14,7 @@ const examRoutes = require("./routes/examRoutes");
 const resultRoutes = require("./routes/resultRoutes");
 const noticeRoutes = require("./routes/noticeRoutes");
 const dashboardRoutes = require("./routes/dashboardRoutes");
+const departmentRoutes = require("./routes/departmentRoutes");
 
 dotenv.config();
 
@@ -28,14 +29,14 @@ app.use(morgan("dev"));
 app.use("/api/auth", authRoutes);
 app.use("/api/students", studentRoutes);
 app.use("/api/faculty", facultyRoutes);
-app.use("/api/course", courseRoutes);
+app.use("/api/courses", courseRoutes);
 app.use("/api/attendance", attendanceRoutes);
 app.use("/api/fees", feeRoutes);
 app.use("/api/exams", examRoutes);
 app.use("/api/results", resultRoutes);
 app.use("/api/notices", noticeRoutes);
 app.use("/api/dashboard", dashboardRoutes);
-
+app.use("/api/departments", departmentRoutes);
 
 app.get("/", (req, res) => {
     res.json({

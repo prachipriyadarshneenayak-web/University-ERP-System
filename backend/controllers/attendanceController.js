@@ -63,27 +63,26 @@ const markAttendance = async (req, res) => {
             });
         }
 
-        const existingAttendance = await Attendance.findOne({
-            student,
-            course: courseExists._id,
-            date
-        });
-
-        if (existingAttendance) {
-            return res.status(400).json({
-                success: false,
-                message: "Attendance already marked for this student on this date"
-            });
-        }
-
-        const attendance = await Attendance.create({
-            student,
-            course: courseExists._id,
-            faculty: facultyExists._id,
-            date,
-            status,
-            remarks
-        });
+        const attendance = await Attendance.findOneAndUpdate(
+            {
+                student,
+                course: courseExists._id,
+                date: new Date(date)
+            },
+            {
+                $set: {
+                    faculty: facultyExists._id,
+                    status,
+                    remarks: remarks || ""
+                }
+            },
+            {
+                new: true,
+                upsert: true,
+                runValidators: true,
+                setDefaultsOnInsert: true
+            }
+        );
 
         res.status(201).json({
             success: true,

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useAuth } from "../context/AuthContext";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useToast } from "../context/ToastContext";
 
@@ -149,6 +150,70 @@ function Attendance() {
   const navigate = useNavigate();
   const location = useLocation();
   const { showToast } = useToast();
+  const { token } = useAuth();
+
+  // Database data
+  const [dbStudents, setDbStudents] = useState([]);
+  const [dbCourses, setDbCourses] = useState([]);
+  const [dbFaculty, setDbFaculty] = useState([]);
+
+  const [loadingData, setLoadingData] = useState(false);
+  const [selectedFaculty, setSelectedFaculty] = useState("");
+  
+  useEffect(() => {
+    const fetchAttendanceData = async () => {
+      if (!token) return;
+
+      try {
+        setLoadingData(true);
+
+        const headers = {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        };
+
+        const [studentsRes, coursesRes, facultyRes] = await Promise.all([
+          fetch("http://localhost:5000/api/students", { headers }),
+          fetch("http://localhost:5000/api/courses", { headers }),
+          fetch("http://localhost:5000/api/faculty", { headers }),
+        ]);
+
+        if (!studentsRes.ok || !coursesRes.ok || !facultyRes.ok) {
+          throw new Error("Failed to fetch attendance data");
+        }
+
+        const studentsData = await studentsRes.json();
+        const coursesData = await coursesRes.json();
+        const facultyData = await facultyRes.json();
+
+        setDbStudents(
+          (studentsData.students || []).filter(
+            (student) => student.isActive !== false
+          )
+        );
+
+        setDbCourses(
+          (coursesData.courses || []).filter(
+            (course) => course.isActive !== false
+          )
+        );
+
+        setDbFaculty(
+          (facultyData.faculty || []).filter(
+            (faculty) => faculty.isActive !== false
+          )
+        );
+
+      } catch (error) {
+        console.error("Attendance data error:", error);
+        showToast("Unable to load attendance data", "error");
+      } finally {
+        setLoadingData(false);
+      }
+    };
+
+    fetchAttendanceData();
+  }, [token]);
 
   // Current route
   const currentPath = location.pathname;
@@ -219,6 +284,79 @@ function Attendance() {
   const [students, setStudents] = useState(
     initialStudents
   );
+  
+  useEffect(() => {
+    if (dbStudents.length > 0) {
+      const formattedStudents = dbStudents.map((student) => ({
+        id: student._id,
+        studentId: student.studentId,
+        rollNo: student.studentId,
+        name: student.name,
+        status: "Present",
+      }));
+
+      setStudents(formattedStudents);
+    }
+  }, [dbStudents]);
+
+  useEffect(() => {
+    const loadSavedAttendance = async () => {
+      if (!token || !selectedDate || dbStudents.length === 0) {
+        return;
+      }
+
+      const courseRecord = dbCourses.find(
+        (course) =>
+          course.courseCode === "CSE501" &&
+          course.courseName === "ADBMS"
+      );
+
+      if (!courseRecord) return;
+
+      try {
+        const response = await fetch(
+          `http://localhost:5000/api/attendance/date/${selectedDate}`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
+
+        if (!response.ok) {
+          throw new Error("Unable to load saved attendance");
+        }
+
+        const data = await response.json();
+
+        const savedRecords = (data.attendance || []).filter(
+          (record) =>
+            record.course?.courseCode === courseRecord.courseCode
+        );
+
+        const attendanceMap = new Map(
+          savedRecords.map((record) => [
+            record.student?._id,
+            record.status,
+          ])
+        );
+
+        setStudents((previousStudents) =>
+          previousStudents.map((student) => ({
+            ...student,
+            status:
+              attendanceMap.get(student.id) || "Present",
+          }))
+        );
+      } catch (error) {
+        console.error("Load attendance error:", error);
+        showToast("Unable to load saved attendance.", "error");
+      }
+    };
+
+    loadSavedAttendance();
+  }, [token, selectedDate, dbStudents, dbCourses]);
+
 
   const [search, setSearch] = useState("");
 
@@ -416,19 +554,73 @@ function Attendance() {
     );
   };
 
-  const saveAttendance = () => {
-    const presentCount = students.filter(
-      (student) => student.status === "Present"
-    ).length;
+  
+  const saveAttendance = async () => {
+    if (!token) {
+      showToast("Please login again.", "error");
+      return;
+    }
 
-    const absentCount = students.filter(
-      (student) => student.status === "Absent"
-    ).length;
+    if (!selectedFaculty) {
+      showToast("Please select faculty.", "warning");
+      return;
+    }
 
-    showToast(
-      `Attendance saved successfully. Present: ${presentCount}, Absent: ${absentCount}`,
-      "success"
+    const courseRecord = dbCourses.find(
+      (course) =>
+        course.courseCode === "CSE501" &&
+        course.courseName === "ADBMS"
     );
+
+    if (!courseRecord) {
+      showToast("ADBMS course not found in database.", "error");
+      return;
+    }
+
+    try {
+      const presentCount = students.filter(
+        (student) => student.status === "Present"
+      ).length;
+
+      const absentCount = students.filter(
+        (student) => student.status === "Absent"
+      ).length;
+
+      const responses = await Promise.all(
+        students.map((student) =>
+          fetch("http://localhost:5000/api/attendance", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              student: student.id,
+              course: courseRecord.courseCode,
+              faculty: selectedFaculty,
+              date: selectedDate,
+              status: student.status,
+            }),
+          })
+        )
+      );
+
+      const failedResponse = responses.find(
+        (response) => !response.ok
+      );
+
+      if (failedResponse) {
+        throw new Error("Some attendance records could not be saved.");
+      }
+
+      showToast(
+        `Attendance saved successfully. Present: ${presentCount}, Absent: ${absentCount}`,
+        "success"
+      );
+    } catch (error) {
+      console.error("Save attendance error:", error);
+      showToast(error.message || "Unable to save attendance.", "error");
+    }
   };
 
   // ------------------------------------------------
@@ -987,22 +1179,42 @@ function Attendance() {
           </div>
         </div>
 
+        
         {/* Attendance Controls */}
         <div className="attendance-control-bar">
           <div className="attendance-date-control">
-            <label>
-              Attendance Date
-            </label>
+            <label>Attendance Date</label>
 
             <input
               type="date"
               value={selectedDate}
               onChange={(event) =>
-                setSelectedDate(
-                  event.target.value
-                )
+                setSelectedDate(event.target.value)
               }
             />
+          </div>
+
+          {/* Faculty Selection */}
+          <div className="attendance-date-control">
+            <label>Select Faculty</label>
+
+            <select
+              value={selectedFaculty}
+              onChange={(event) =>
+                setSelectedFaculty(event.target.value)
+              }
+            >
+              <option value="">Select Faculty</option>
+
+              {dbFaculty.map((faculty) => (
+                <option
+                  key={faculty._id}
+                  value={faculty.facultyId}
+                >
+                  {faculty.name} ({faculty.facultyId})
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="attendance-actions">
@@ -1104,7 +1316,7 @@ function Attendance() {
                         </td>
 
                         <td>
-                          {student.id}
+                          {student.studentId}
                         </td>
 
                         <td>

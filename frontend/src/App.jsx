@@ -12,6 +12,7 @@ import Students from "./pages/Students";
 import Faculty from "./pages/Faculty";
 import Departments from "./pages/Departments";
 import Subjects from "./pages/Subjects";
+import Course from "./pages/Course";
 import Attendance from "./pages/Attendance";
 import Timetable from "./pages/Timetable";
 import Exams from "./pages/Exams";
@@ -21,6 +22,7 @@ import Notices from "./pages/Notices";
 import Users from "./pages/Users";
 import Settings from "./pages/Settings";
 import NotFound from "./pages/NotFound";
+import AttendanceHistory from "./pages/AttendanceHistory";
 
 import ProtectedRoute from "./routes/ProtectedRoute";
 
@@ -44,12 +46,14 @@ function App() {
                 <Route path="faculty" element={<Faculty />} />
                 <Route path="departments" element={<Departments />} />
                 <Route path="subjects" element={<Subjects />} />
+                <Route path="course" element={<Course />} />
 
                 <Route path="attendance" element={<Attendance />} />
                 <Route path="attendance/year" element={<Attendance />} />
                 <Route path="attendance/program" element={<Attendance />} />
                 <Route path="attendance/course" element={<Attendance />} />
                 <Route path="attendance/mark" element={<Attendance />} />
+                <Route path="attendance-history" element={<AttendanceHistory />} />
 
                 <Route path="timetable" element={<Timetable />} />
                 <Route path="exams" element={<Exams />} />
