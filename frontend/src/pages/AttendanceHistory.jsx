@@ -14,6 +14,9 @@ function AttendanceHistory() {
   const [attendance, setAttendance] = useState([]);
   const [loading, setLoading] = useState(false);
 
+  const [studentReport, setStudentReport] = useState([]);
+  const [reportLoading, setReportLoading] = useState(false);
+
   useEffect(() => {
     const fetchAttendanceHistory = async () => {
       if (!token || !selectedDate) return;
@@ -50,6 +53,66 @@ function AttendanceHistory() {
 
     fetchAttendanceHistory();
   }, [token, selectedDate]);
+
+
+  useEffect(() => {
+    const fetchStudentReport = async () => {
+      if (!token) return;
+
+      try {
+        setReportLoading(true);
+
+        const response = await fetch(
+          "http://localhost:5000/api/attendance/course/CSE501",
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || "Unable to load student report");
+        }
+
+        const reportMap = {};
+
+        (data.attendance || []).forEach((record) => {
+          const student = record.student;
+
+          if (!student?._id) return;
+
+          if (!reportMap[student._id]) {
+            reportMap[student._id] = {
+              id: student._id,
+              studentId: student.studentId,
+              name: student.name,
+              present: 0,
+              absent: 0,
+            };
+          }
+
+          if (record.status === "Present") {
+            reportMap[student._id].present += 1;
+          } else if (record.status === "Absent") {
+            reportMap[student._id].absent += 1;
+          }
+        });
+
+        setStudentReport(Object.values(reportMap));
+      } catch (error) {
+        console.error("Student report error:", error);
+        showToast(error.message, "error");
+      } finally {
+        setReportLoading(false);
+      }
+    };
+
+    fetchStudentReport();
+  }, [token]);
+
 
   const presentCount = attendance.filter(
     (record) => record.status === "Present"
@@ -153,6 +216,51 @@ function AttendanceHistory() {
           </table>
         ) : (
           <p>No attendance records found for this date.</p>
+        )}
+      </div>
+
+      <div className="table-container">
+        <h3>Student-wise Attendance Report</h3>
+
+        {reportLoading ? (
+          <p>Loading student report...</p>
+        ) : studentReport.length > 0 ? (
+          <table>
+            <thead>
+              <tr>
+                <th>Student ID</th>
+                <th>Student Name</th>
+                <th>Present</th>
+                <th>Absent</th>
+                <th>Total Classes</th>
+                <th>Attendance %</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {studentReport.map((student) => {
+                const total = student.present + student.absent;
+
+                const percentage =
+                  total > 0
+                    ? ((student.present / total) * 100).toFixed(1)
+                    : "0.0";
+
+                return (
+                  <tr key={student.id}>
+                    <td>{student.studentId}</td>
+                    <td>{student.name}</td>
+                    <td>{student.present}</td>
+                    <td>{student.absent}</td>
+                    <td>{total}</td>
+                    <td>{percentage}%</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        ) : (
+          <p>No student attendance records found.</p>
         )}
       </div>
     </div>

@@ -10,7 +10,9 @@ import Dashboard from "./pages/Dashboard";
 import Login from "./pages/Login";
 import Students from "./pages/Students";
 import Faculty from "./pages/Faculty";
+import Schools from "./pages/Schools";
 import Departments from "./pages/Departments";
+import Programs from "./pages/Programs";
 import Subjects from "./pages/Subjects";
 import Course from "./pages/Course";
 import Attendance from "./pages/Attendance";
@@ -44,7 +46,9 @@ function App() {
                 <Route path="dashboard" element={<Dashboard />} />
                 <Route path="students" element={<Students />} />
                 <Route path="faculty" element={<Faculty />} />
+                <Route path="schools" element={<Schools />} />
                 <Route path="departments" element={<Departments />} />
+                <Route path="programs" element={<Programs />} />
                 <Route path="subjects" element={<Subjects />} />
                 <Route path="course" element={<Course />} />
 

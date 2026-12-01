@@ -9,11 +9,14 @@ import {
   deleteDepartment as deleteDepartmentAPI,
 } from "../services/departmentService";
 
+import { getSchools } from "../services/schoolService";
+
 function Departments() {
   const { showToast } = useToast();
 
   useEffect(() => {
     loadDepartments();
+    loadSchools();
   }, []);
 
   const loadDepartments = async () => {
@@ -41,8 +44,18 @@ function Departments() {
     }
   };
 
+  const loadSchools = async () => {
+    try {
+      const data = await getSchools();
+      setSchools(data);
+    } catch (error) {
+      console.error("Failed to load schools:", error);
+    }
+  };
+
   const [departmentData, setDepartmentData] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [schools, setSchools] = useState([]);
   const [saving, setSaving] = useState(false);
 
   const [showModal, setShowModal] = useState(false);
@@ -161,6 +174,7 @@ function Departments() {
     const newDepartment = {
       code: departmentCode,
       name: form.departmentName.value.trim(),
+      school: form.school.value,
       hod: form.hodName.value.trim(),
       email: form.hodEmail.value.trim(),
       contact: form.contactNumber.value.trim(),
@@ -261,6 +275,7 @@ function Departments() {
 
     const updates = {
       name: departmentName,
+      school: form.school.value,
       hod: hodName,
       email: form.hodEmail.value.trim(),
       contact: form.contactNumber.value.trim(),
@@ -325,6 +340,7 @@ function Departments() {
     const headers = [
       "Department Code",
       "Department Name",
+      "School",
       "HOD",
       "HOD Email",
       "Contact",
@@ -339,6 +355,7 @@ function Departments() {
       (department) => [
         department.code,
         department.name,
+        department.school?.name || "Not Assigned",
         department.hod,
         department.hodEmail,
         department.contact,
@@ -597,6 +614,13 @@ function Departments() {
                 </th>
 
                 <th
+                  onClick={() => handleSort("school")}
+                  style={{ cursor: "pointer" }}
+                >
+                  School ↕
+                </th>
+
+                <th
                   onClick={() =>
                     handleSort("hod")
                   }
@@ -649,7 +673,7 @@ function Departments() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan="7" style={{ textAlign: "center", padding: "30px" }}>
+                  <td colSpan="8" style={{ textAlign: "center", padding: "30px" }}>
                     Loading departments...
                   </td>
                 </tr>
@@ -669,6 +693,10 @@ function Departments() {
 
                       <td>
                         {department.name}
+                      </td>
+
+                      <td>
+                        {department.school?.name || "Not Assigned"}
                       </td>
 
                       <td>
@@ -851,6 +879,26 @@ function Departments() {
               </div>
 
               <div className="form-group">
+                <label htmlFor="school">Select School</label>
+                <select
+                  id="school"
+                  name="school"
+                  defaultValue=""
+                  required
+                >
+                  <option value="">Select School</option>
+
+                  {schools
+                    .filter((school) => school.status === "Active")
+                    .map((school) => (
+                      <option key={school._id} value={school._id}>
+                        {school.name} ({school.code})
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              <div className="form-group">
                 <label>
                   HOD Name
                 </label>
@@ -980,6 +1028,16 @@ function Departments() {
 
               <p>
                 <strong>
+                  School:
+                </strong>{" "}
+                {
+                  selectedDepartment.school?.name ||
+                  "Not Assigned"
+                }
+              </p>
+
+              <p>
+                <strong>
                   HOD:
                 </strong>{" "}
                 {
@@ -1101,10 +1159,9 @@ function Departments() {
                 </label>
 
                 <input
-                  value={
-                    editDepartment.code
-                  }
-                  disabled
+                  name="departmentCode"
+                  defaultValue={editDepartment.code}
+                  required
                 />
               </div>
 
@@ -1120,6 +1177,39 @@ function Departments() {
                   }
                   required
                 />
+              </div>
+
+              <div className="form-group">
+                <label>
+                  Select School
+                </label>
+
+                <select
+                  name="school"
+                  defaultValue={
+                    editDepartment.school?._id ||
+                    editDepartment.school ||
+                    ""
+                  }
+                  required
+                >
+                  <option value="">
+                    Select School
+                  </option>
+
+                  {schools
+                    .filter(
+                      (school) => school.status === "Active"
+                    )
+                    .map((school) => (
+                      <option
+                        key={school._id}
+                        value={school._id}
+                      >
+                        {school.name} ({school.code})
+                      </option>
+                    ))}
+                </select>
               </div>
 
               <div className="form-group">

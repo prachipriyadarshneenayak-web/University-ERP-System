@@ -4,6 +4,8 @@ const rolePermissions = {
     "students",
     "faculty",
     "departments",
+    "programs",
+    "schools",
     "subjects",
     "courses",
     "attendance",

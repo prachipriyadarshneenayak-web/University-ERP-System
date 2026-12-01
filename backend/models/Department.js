@@ -10,6 +10,11 @@ const departmentSchema = new mongoose.Schema(
       uppercase: true,
       trim: true,
     },
+    school: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "School",
+      default: null,
+    },
     name: {
       type: String,
       required: true,

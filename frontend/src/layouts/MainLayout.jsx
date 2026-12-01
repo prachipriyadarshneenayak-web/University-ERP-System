@@ -142,6 +142,8 @@ function MainLayout() {
     { path: "/users", label: "Users", icon: "👥", permission: "users" },
     { path: "/faculty", label: "Faculty", icon: "👨‍🏫", permission: "faculty" },
     { path: "/departments", label: "Departments", icon: "🏢", permission: "departments" },
+    { path: "/programs", label: "Programs", icon: "🎓", permission: "programs" },
+    { path: "/schools", label: "Schools", icon: "🏛️", permission: "schools" },
     { path: "/course", label: "Courses", icon: "📖", permission: "courses" },
     { path: "/subjects", label: "Subjects", icon: "📚", permission: "subjects" },
     { path: "/attendance", label: "Attendance", icon: "✓", permission: "attendance" },

@@ -15,6 +15,8 @@ const resultRoutes = require("./routes/resultRoutes");
 const noticeRoutes = require("./routes/noticeRoutes");
 const dashboardRoutes = require("./routes/dashboardRoutes");
 const departmentRoutes = require("./routes/departmentRoutes");
+const schoolRoutes = require("./routes/schoolRoutes");
+const programRoutes = require("./routes/programRoutes");
 
 dotenv.config();
 
@@ -37,6 +39,8 @@ app.use("/api/results", resultRoutes);
 app.use("/api/notices", noticeRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/departments", departmentRoutes);
+app.use("/api/schools", schoolRoutes);
+app.use("/api/programs", programRoutes);
 
 app.get("/", (req, res) => {
     res.json({

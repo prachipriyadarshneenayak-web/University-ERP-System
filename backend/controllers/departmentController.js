@@ -6,9 +6,9 @@ const Faculty = require("../models/Faculty");
 
 exports.getDepartments = async (req, res) => {
   try {
-    const departments = await Department.find().sort({
-      createdAt: -1,
-    });
+    const departments = await Department.find()
+      .populate("school", "code name")
+      .sort({ createdAt: -1 });
 
     const departmentsWithCounts = await Promise.all(
       departments.map(async (department) => {
@@ -81,6 +81,7 @@ exports.createDepartment = async (req, res) => {
       establishedYear,
       description,
       status,
+      school,
     } = req.body;
 
     if (!code || !name) {
@@ -115,6 +116,7 @@ exports.createDepartment = async (req, res) => {
           : Number(establishedYear),
       description,
       status,
+      school: school || null,
     });
 
     res.status(201).json({
@@ -154,7 +156,7 @@ exports.updateDepartment = async (req, res) => {
         new: true,
         runValidators: true,
       }
-    );
+    ).populate("school", "code name");
 
     if (!department) {
       return res.status(404).json({
